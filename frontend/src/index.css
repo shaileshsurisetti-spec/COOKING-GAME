@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-cream text-forest font-sans antialiased;
+    min-height: 100vh;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-6 py-3
+           font-semibold text-cream shadow-[0_4px_0_#0B2107] transition-all duration-150
+           hover:bg-[#1F4F13] active:translate-y-1 active:shadow-none
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:translate-y-0 disabled:active:shadow-[0_4px_0_#0B2107];
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border-2 border-forest/30
+           bg-white/70 px-6 py-3 font-semibold text-forest transition-all duration-150
+           hover:border-forest hover:bg-white active:translate-y-0.5;
+  }
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gold px-6 py-3
+           font-semibold text-forest shadow-[0_4px_0_#C9B36A] transition-all duration-150
+           hover:brightness-105 active:translate-y-1 active:shadow-none;
+  }
+  .card {
+    @apply rounded-2xl border-2 border-forest/10 bg-white/80 shadow-[0_6px_20px_rgba(21,55,13,0.08)];
+  }
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold;
+  }
+}
