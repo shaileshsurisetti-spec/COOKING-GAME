@@ -99,17 +99,28 @@ is unlocked when lesson *n-1* (global order across units) is in
 
 ---
 
-## 5. Color Palette (Tailwind tokens)
+## 5. Color Palette (Tailwind tokens + CSS vars)
+
+Design direction: **"Warm kitchen, editorial, tactile"** — cookbook-meets-game.
+All hex values live ONLY in `tailwind.config.js` and `src/index.css`.
 
 | Token | Hex | Usage |
 |---|---|---|
 | `forest` | `#15370D` | Primary buttons, active lesson nodes, headers, primary text |
+| `forest-press` | `#0B2107` | 3D button/node bottom shade |
 | `sage` | `#728E6D` | Completed nodes, progress-bar fills, secondary borders/badges |
+| `sage-deep` / `sage-press` | `#4E6B48` / `#3E5639` | Hover / press shade |
 | `gold` | `#E5CD82` | XP rewards, streak highlights, unit milestone banners |
-| `cream` | `#FFF2B4` | Page backgrounds, soft card surfaces, callout boxes |
+| `gold-press` | `#C9B36A` | Gold button bottom shade |
+| `cream` | `#FFF2B4` | Page background (+ paper-grain feTurbulence noise @4%) |
+| `cream-light` | `#FFFBE0` | Card surfaces |
+| `ember` | `#C8553D` | Errors and hearts only (sparingly) |
 
-Tailwind config maps these as `colors.forest`, `colors.sage`, `colors.gold`,
-`colors.cream`. Keep high contrast (forest text on cream/gold surfaces).
+Texture rules: cards = 1.5px Forest border, 20px radius, hard `0 4px 0` press
+shadow (compresses on `:active`); buttons = chunky 3D press (4px darker bottom,
+translateY on active); `prefers-reduced-motion` kills pulses/bobbing/confetti.
+Typography: Fraunces (display, 600–900, tight tracking) + Inter (body 400–600),
+`tabular-nums` on all numbers.
 
 ---
 

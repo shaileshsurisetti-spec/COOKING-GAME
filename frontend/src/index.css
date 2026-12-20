@@ -2,40 +2,176 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ══════════════════════════════════════════════════════════
+   Warm kitchen, editorial, tactile — design foundation
+   ══════════════════════════════════════════════════════════ */
+
 @layer base {
+  :root {
+    --forest: #15370d;
+    --forest-press: #0b2107;
+    --sage: #728e6d;
+    --sage-press: #3e5639;
+    --gold: #e5cd82;
+    --gold-press: #c9b36a;
+    --cream: #fff2b4;
+    --cream-light: #fffbe0;
+    --ember: #c8553d;
+    --ember-press: #a8402c;
+  }
+
+  /* Hard offset press shadows (tokens live here, not in components) */
+  .shadow-press {
+    box-shadow: 0 4px 0 0 var(--forest);
+  }
+  .shadow-press-soft {
+    box-shadow: 0 4px 0 0 rgba(21, 55, 13, 0.16);
+  }
+  .shadow-press-node {
+    box-shadow: 0 5px 0 0 var(--forest-press);
+  }
+  .shadow-press-node-locked {
+    box-shadow: 0 5px 0 0 rgba(21, 55, 13, 0.1);
+  }
+
   html {
     scroll-behavior: smooth;
   }
+
   body {
-    @apply bg-cream text-forest font-sans antialiased;
-    min-height: 100vh;
+    @apply bg-cream font-sans text-forest antialiased;
+    /* paper-grain noise overlay (SVG feTurbulence) */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    background-attachment: fixed;
   }
+
   h1, h2, h3, h4 {
     @apply font-display;
+    letter-spacing: -0.02em;
+  }
+
+  /* Visible focus rings in Gold everywhere */
+  :focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+
+  ::selection {
+    background: var(--gold);
+    color: var(--forest);
   }
 }
 
 @layer components {
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-6 py-3
-           font-semibold text-cream shadow-[0_4px_0_#0B2107] transition-all duration-150
-           hover:bg-[#1F4F13] active:translate-y-1 active:shadow-none
-           disabled:opacity-50 disabled:cursor-not-allowed disabled:active:translate-y-0 disabled:active:shadow-[0_4px_0_#0B2107];
-  }
-  .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border-2 border-forest/30
-           bg-white/70 px-6 py-3 font-semibold text-forest transition-all duration-150
-           hover:border-forest hover:bg-white active:translate-y-0.5;
-  }
-  .btn-gold {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gold px-6 py-3
-           font-semibold text-forest shadow-[0_4px_0_#C9B36A] transition-all duration-150
-           hover:brightness-105 active:translate-y-1 active:shadow-none;
-  }
+  /* ── Cards: 1.5px Forest border, 20px radius, hard press shadow ── */
   .card {
-    @apply rounded-2xl border-2 border-forest/10 bg-white/80 shadow-[0_6px_20px_rgba(21,55,13,0.08)];
+    @apply rounded-[20px] border-[1.5px] border-forest bg-cream-light;
+    box-shadow: 0 4px 0 0 var(--forest);
+    transition: transform 140ms cubic-bezier(0.2, 0.8, 0.3, 1),
+      box-shadow 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
   }
+  .card-press:active {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 0 var(--forest);
+  }
+  .card-lift {
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.3, 1),
+      box-shadow 180ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .card-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 0 var(--forest);
+  }
+  .card-lift:active {
+    transform: translateY(4px);
+    box-shadow: 0 0 0 0 var(--forest);
+  }
+
+  /* ── Buttons: chunky 3D press ───────────────────────────── */
+  .btn {
+    @apply inline-flex min-h-[48px] select-none items-center justify-center gap-2
+           rounded-2xl px-6 py-3 font-semibold
+           transition-all duration-150 ease-tactile;
+  }
+  .btn:active {
+    transform: translateY(4px);
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-50;
+    transform: none;
+  }
+
+  .btn-primary {
+    @apply btn bg-forest text-cream;
+    box-shadow: 0 4px 0 0 var(--forest-press, #0b2107);
+  }
+  .btn-primary:hover:not(:disabled) {
+    @apply bg-forest-soft;
+  }
+  .btn-primary:active:not(:disabled) {
+    box-shadow: 0 0 0 0 var(--forest-press, #0b2107);
+  }
+
+  .btn-gold {
+    @apply btn bg-gold text-forest;
+    box-shadow: 0 4px 0 0 var(--gold-press, #c9b36a);
+  }
+  .btn-gold:hover:not(:disabled) {
+    filter: brightness(1.04);
+  }
+  .btn-gold:active:not(:disabled) {
+    box-shadow: 0 0 0 0 var(--gold-press, #c9b36a);
+  }
+
+  .btn-secondary {
+    @apply btn border-[1.5px] border-forest bg-cream-light text-forest;
+    box-shadow: 0 4px 0 0 var(--forest);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    @apply bg-cream;
+  }
+  .btn-secondary:active:not(:disabled) {
+    box-shadow: 0 0 0 0 var(--forest);
+  }
+
+  /* ── Small pill badge ───────────────────────────────────── */
   .badge {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold;
+    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1
+           text-sm font-bold leading-none;
+  }
+
+  /* ── Skeleton shimmer (sage) ────────────────────────────── */
+  .skeleton {
+    @apply rounded-[20px] border-[1.5px] border-forest/15 bg-cream-light;
+    background-image: linear-gradient(
+      100deg,
+      transparent 30%,
+      rgba(114, 142, 109, 0.25) 50%,
+      transparent 70%
+    );
+    background-size: 400px 100%;
+    background-repeat: no-repeat;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  /* ── Faint spice pattern (cream-on-cream) ───────────────── */
+  .spice-pattern {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90' viewBox='0 0 90 90'%3E%3Cg fill='none' stroke='%23F5E6A3' stroke-width='2'%3E%3Ccircle cx='18' cy='18' r='5'/%3E%3Cpath d='M60 12 l4 8 8 4 -8 4 -4 8 -4 -8 -8 -4 8 -4z'/%3E%3Cpath d='M22 58 q6 -8 14 0 q-6 8 -14 0z'/%3E%3Ccircle cx='70' cy='68' r='3'/%3E%3Cpath d='M44 40 v10 M40 45 h8'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 90px 90px;
+  }
+}
+
+/* ── Reduced motion: kill pulses, bobbing, confetti ─────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .skeleton {
+    animation: none !important;
   }
 }

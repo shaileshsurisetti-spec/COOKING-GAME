@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   X,
   Check,
@@ -16,7 +16,8 @@ import {
 } from 'lucide-react'
 import api from '../api.js'
 
-/* ---------- audio beep via WebAudio ---------- */
+/* ═══════════════ helpers ═══════════════ */
+
 function playBeep() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)()
@@ -49,10 +50,103 @@ function formatTime(totalSeconds) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 
-/* ---------- MCQ step ---------- */
+function useCountUp(value, duration = 800) {
+  const [display, setDisplay] = useState(0)
+  useEffect(() => {
+    let raf
+    const start = performance.now()
+    const tick = (now) => {
+      const t = Math.min((now - start) / duration, 1)
+      const eased = 1 - Math.pow(1 - t, 3)
+      setDisplay(Math.round(value * eased))
+      if (t < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value, duration])
+  return display
+}
+
+/* ═══════════════ hand-written confetti (max 80 particles) ═══════════════ */
+
+function ConfettiBurst({ trigger, count = 60, big = false }) {
+  const canvasRef = useRef(null)
+
+  useEffect(() => {
+    if (!trigger) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    const dpr = window.devicePixelRatio || 1
+    const w = window.innerWidth
+    const h = window.innerHeight
+    canvas.width = w * dpr
+    canvas.height = h * dpr
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+    const styles = getComputedStyle(document.documentElement)
+    const colors = ['--gold', '--sage', '--forest']
+      .map((v) => styles.getPropertyValue(v).trim())
+      .filter(Boolean)
+
+    const n = Math.min(count, 80)
+    const cx = w / 2
+    const cy = big ? h * 0.32 : h * 0.42
+    const parts = Array.from({ length: n }, () => ({
+      x: cx + (Math.random() - 0.5) * (big ? 300 : 170),
+      y: cy + (Math.random() - 0.5) * 50,
+      vx: (Math.random() - 0.5) * (big ? 10 : 7),
+      vy: Math.random() * -9 - (big ? 5 : 3),
+      w: 6 + Math.random() * 7,
+      h: 4 + Math.random() * 5,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 0.3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    }))
+
+    let raf
+    let frame = 0
+    const tick = () => {
+      frame += 1
+      ctx.clearRect(0, 0, w, h)
+      let alive = false
+      for (const p of parts) {
+        p.vy += 0.28
+        p.x += p.vx
+        p.y += p.vy
+        p.rot += p.vr
+        if (p.y < h + 40) alive = true
+        ctx.save()
+        ctx.translate(p.x, p.y)
+        ctx.rotate(p.rot)
+        ctx.fillStyle = p.color
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h)
+        ctx.restore()
+      }
+      if (alive && frame < 450) raf = requestAnimationFrame(tick)
+      else ctx.clearRect(0, 0, w, h)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [trigger, count, big])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none fixed inset-0 z-[60]"
+      style={{ width: '100%', height: '100%' }}
+      aria-hidden="true"
+    />
+  )
+}
+
+/* ═══════════════ MCQ step ═══════════════ */
+
 function McqStep({ step, onAnswer, hearts }) {
   const [selected, setSelected] = useState(null)
   const [revealed, setRevealed] = useState(false)
+  const [burst, setBurst] = useState(0)
   const options = useMemo(() => {
     try {
       return JSON.parse(step.options_json || '[]')
@@ -62,23 +156,30 @@ function McqStep({ step, onAnswer, hearts }) {
   }, [step])
 
   const isCorrect = selected !== null && selected === step.correct_answer
-  const wrong = revealed && !isCorrect
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F']
 
   const handlePick = (opt) => {
     if (revealed) return
     setSelected(opt)
     setRevealed(true)
-    onAnswer(opt === step.correct_answer)
+    const correct = opt === step.correct_answer
+    if (correct) setBurst((b) => b + 1)
+    onAnswer(correct)
   }
 
   return (
-    <div className="animate-pop-in">
-      <h2 className="text-xl font-extrabold leading-snug text-forest sm:text-2xl">
+    <div className="animate-fade-up">
+      <ConfettiBurst trigger={burst} count={26} />
+
+      <span className="badge border-[1.5px] border-forest bg-cream-light text-xs text-forest/70">
+        🥄 Quiz
+      </span>
+      <h2 className="mt-4 font-display text-[26px] font-bold leading-snug text-forest sm:text-[28px]">
         {step.prompt_text}
       </h2>
 
       <div className="mt-6 grid gap-3">
-        {options.map((opt) => {
+        {options.map((opt, i) => {
           const picked = selected === opt
           const showRight = revealed && opt === step.correct_answer
           const showWrong = revealed && picked && opt !== step.correct_answer
@@ -87,19 +188,31 @@ function McqStep({ step, onAnswer, hearts }) {
               key={opt}
               onClick={() => handlePick(opt)}
               disabled={revealed}
-              className={`flex items-center justify-between gap-3 rounded-xl border-2 px-4 py-4 text-left font-semibold transition-all duration-150 ${
+              className={`flex min-h-[56px] items-center gap-3.5 rounded-2xl border-[1.5px] px-4 py-3.5 text-left font-semibold transition-all duration-150 ease-tactile ${
                 showRight
-                  ? 'border-sage bg-sage/20 text-forest shadow-[0_4px_0_#5C7458]'
+                  ? 'border-sage bg-sage/15 text-forest shadow-[0_4px_0_0_var(--sage-press)]'
                   : showWrong
-                    ? 'border-red-400 bg-red-50 text-red-800 shadow-[0_4px_0_#E5B4B4]'
+                    ? 'animate-shake border-ember bg-ember/10 text-forest shadow-[0_4px_0_0_var(--ember-press)]'
                     : revealed
-                      ? 'border-forest/10 bg-white/70 text-forest/50'
-                      : 'border-forest/25 bg-white text-forest hover:-translate-y-0.5 hover:border-forest hover:shadow-[0_4px_0_rgba(21,55,13,0.25)] active:translate-y-0.5 active:shadow-none'
+                      ? 'border-forest/10 bg-cream-light/60 text-forest/40'
+                      : 'border-forest/25 bg-cream-light text-forest shadow-press-soft hover:-translate-y-0.5 hover:border-forest active:translate-y-1 active:shadow-none'
               }`}
             >
-              <span>{opt}</span>
-              {showRight && <Check size={22} className="shrink-0 text-sage" strokeWidth={3} />}
-              {showWrong && <XCircle size={22} className="shrink-0 text-red-500" strokeWidth={2.5} />}
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-[1.5px] text-sm font-extrabold ${
+                  showRight
+                    ? 'border-sage bg-sage text-white'
+                    : showWrong
+                      ? 'border-ember bg-ember text-cream-light'
+                      : 'border-forest/30 bg-cream text-forest'
+                }`}
+                aria-hidden="true"
+              >
+                {letters[i]}
+              </span>
+              <span className="flex-1">{opt}</span>
+              {showRight && <Check size={22} className="shrink-0 text-sage-deep" strokeWidth={3} />}
+              {showWrong && <XCircle size={22} className="shrink-0 text-ember" strokeWidth={2.5} />}
             </button>
           )
         })}
@@ -107,33 +220,36 @@ function McqStep({ step, onAnswer, hearts }) {
 
       {revealed && (
         <div
-          className={`mt-6 animate-pop-in rounded-xl border-2 p-4 ${
-            isCorrect ? 'border-sage bg-sage/15' : 'border-red-300 bg-red-50'
+          className={`mt-5 animate-pop-in rounded-2xl border-[1.5px] p-4 ${
+            isCorrect ? 'border-sage bg-sage/10' : 'border-ember bg-ember/5'
           }`}
+          role="status"
         >
           <div className="flex items-center gap-2 font-bold">
             {isCorrect ? (
               <>
-                <Check size={20} className="text-sage" strokeWidth={3} />
+                <Check size={20} className="text-sage-deep" strokeWidth={3} />
                 <span className="text-forest">Correct!</span>
               </>
             ) : (
               <>
-                <Heart size={18} className="fill-red-500 text-red-500" />
-                <span className="text-red-700">
+                <Heart size={17} className="fill-ember text-ember" />
+                <span className="text-ember">
                   Not quite — {hearts} heart{hearts === 1 ? '' : 's'} left
                 </span>
               </>
             )}
           </div>
-          <div className="mt-2 flex gap-2 text-sm font-medium leading-relaxed text-forest/80">
-            <Lightbulb size={16} className="mt-0.5 shrink-0 text-gold" />
+          <div className="mt-2.5 flex gap-2.5 text-sm font-medium leading-relaxed text-forest/75">
+            <ChefHat size={17} className="mt-0.5 shrink-0 text-sage" aria-hidden="true" />
             <span>{step.explanation}</span>
           </div>
           {step.chef_tip && (
-            <div className="mt-2 flex gap-2 rounded-lg bg-gold/40 px-3 py-2 text-sm font-medium text-forest/85">
-              <ChefHat size={16} className="mt-0.5 shrink-0" />
-              <span>{step.chef_tip}</span>
+            <div className="mt-2.5 flex gap-2.5 rounded-xl border-l-4 border-gold bg-gold/25 px-3.5 py-2.5 text-sm font-medium text-forest/85">
+              <Lightbulb size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>Chef tip:</strong> {step.chef_tip}
+              </span>
             </div>
           )}
         </div>
@@ -142,8 +258,16 @@ function McqStep({ step, onAnswer, hearts }) {
   )
 }
 
-/* ---------- MATCH step ---------- */
-function MatchStep({ step, onAnswer, onWrong, hearts }) {
+/* ═══════════════ MATCH step ═══════════════ */
+
+const PAIR_STYLES = [
+  { card: 'border-sage bg-sage/15', line: 'text-sage' },
+  { card: 'border-gold bg-gold/40', line: 'text-gold-press' },
+  { card: 'border-ember bg-ember/10', line: 'text-ember' },
+  { card: 'border-forest bg-forest/5', line: 'text-forest' },
+]
+
+function MatchStep({ step, onWrong, hearts }) {
   const pairs = useMemo(() => {
     try {
       return JSON.parse(step.options_json || '[]')
@@ -152,24 +276,65 @@ function MatchStep({ step, onAnswer, onWrong, hearts }) {
     }
   }, [step])
 
-  const [matched, setMatched] = useState([]) // [{left,right}]
+  const rights = useMemo(
+    () => pairs.map((p) => p.right).sort((a, b) => a.localeCompare(b)),
+    [pairs],
+  )
+
+  const [matched, setMatched] = useState([]) // [{left, right}]
   const [selectedLeft, setSelectedLeft] = useState(null)
   const [wrongRight, setWrongRight] = useState(null)
   const [finished, setFinished] = useState(false)
+  const [lines, setLines] = useState([])
 
-  const rightItems = useMemo(() => {
-    const arr = pairs.map((p) => p.right)
-    // deterministic shuffle based on finished order
-    return [...arr].sort((a, b) => a.localeCompare(b))
-  }, [pairs])
+  const wrapRef = useRef(null)
+  const leftRefs = useRef(new Map())
+  const rightRefs = useRef(new Map())
 
-  const unmatchedRights = rightItems.filter(
-    (r) => !matched.some((m) => m.right === r),
-  )
+  const colorIdx = (item) => {
+    const i = pairs.findIndex((p) => p.left === item || p.right === item)
+    return i >= 0 ? i % PAIR_STYLES.length : 0
+  }
+
+  // Draw connecting lines for matched pairs
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap || matched.length === 0) {
+      setLines([])
+      return
+    }
+    const raf = requestAnimationFrame(() => {
+      const wRect = wrap.getBoundingClientRect()
+      const next = matched.map((m) => {
+        const l = leftRefs.current.get(m.left)
+        const r = rightRefs.current.get(m.right)
+        if (!l || !r) return null
+        const lr = l.getBoundingClientRect()
+        const rr = r.getBoundingClientRect()
+        return {
+          key: m.left,
+          x1: lr.right - wRect.left,
+          y1: lr.top - wRect.top + lr.height / 2,
+          x2: rr.left - wRect.left,
+          y2: rr.top - wRect.top + rr.height / 2,
+          colorIdx: colorIdx(m.left),
+        }
+      }).filter(Boolean)
+      setLines(next)
+    })
+    return () => cancelAnimationFrame(raf)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matched])
+
+  useEffect(() => {
+    const onResize = () => setLines((prev) => (prev.length ? [] : prev))
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const handleLeft = (left) => {
     if (finished) return
-    setSelectedLeft(left)
+    setSelectedLeft((cur) => (cur === left ? null : left))
     setWrongRight(null)
   }
 
@@ -180,140 +345,202 @@ function MatchStep({ step, onAnswer, onWrong, hearts }) {
       const next = [...matched, { left: selectedLeft, right }]
       setMatched(next)
       setSelectedLeft(null)
-      if (next.length === pairs.length) {
-        setFinished(true)
-        onAnswer(true)
-      }
+      if (next.length === pairs.length) setFinished(true)
     } else {
       setWrongRight(right)
       onWrong()
-      setTimeout(() => setWrongRight(null), 700)
+      window.setTimeout(() => setWrongRight(null), 550)
     }
   }
 
+  const isMatched = (item) => matched.some((m) => m.left === item || m.right === item)
+
   return (
-    <div className="animate-pop-in">
-      <h2 className="text-xl font-extrabold leading-snug text-forest sm:text-2xl">
+    <div className="animate-fade-up">
+      <span className="badge border-[1.5px] border-forest bg-cream-light text-xs text-forest/70">
+        🔗 Match the pairs
+      </span>
+      <h2 className="mt-4 font-display text-[26px] font-bold leading-snug text-forest sm:text-[28px]">
         {step.prompt_text}
       </h2>
-      <p className="mt-1 text-sm font-semibold text-sage">
+      <p className="mt-1.5 text-sm font-semibold text-sage-deep">
         Tap a term, then tap its match
       </p>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
-        <div className="grid content-start gap-3">
-          {pairs.map((p) => {
-            const done = matched.some((m) => m.left === p.left)
-            const selected = selectedLeft === p.left
+      <div ref={wrapRef} className="relative mt-6">
+        {/* Connecting lines between paired cards */}
+        <svg
+          className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible"
+          aria-hidden="true"
+        >
+          {lines.map((ln) => {
+            const dx = Math.max((ln.x2 - ln.x1) * 0.5, 24)
             return (
-              <button
-                key={p.left}
-                onClick={() => handleLeft(p.left)}
-                disabled={done || finished}
-                className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition-all duration-150 ${
-                  done
-                    ? 'border-sage bg-sage/25 text-forest/70'
-                    : selected
-                      ? 'border-forest bg-forest text-cream shadow-[0_4px_0_#0B2107]'
-                      : 'border-forest/25 bg-white text-forest hover:-translate-y-0.5 hover:border-forest active:translate-y-0.5'
-                }`}
-              >
-                {done ? '✅ ' : ''}
-                {p.left}
-              </button>
+              <g key={ln.key} className={PAIR_STYLES[ln.colorIdx].line}>
+                <path
+                  d={`M ${ln.x1} ${ln.y1} C ${ln.x1 + dx} ${ln.y1}, ${ln.x2 - dx} ${ln.y2}, ${ln.x2} ${ln.y2}`}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                <circle cx={ln.x1} cy={ln.y1} r="4.5" fill="currentColor" />
+                <circle cx={ln.x2} cy={ln.y2} r="4.5" fill="currentColor" />
+              </g>
             )
           })}
-        </div>
-        <div className="grid content-start gap-3">
-          {unmatchedRights.map((r) => (
-            <button
-              key={r}
-              onClick={() => handleRight(r)}
-              disabled={!selectedLeft || finished}
-              className={`rounded-xl border-2 px-3 py-3 text-sm font-bold transition-all duration-150 ${
-                wrongRight === r
-                  ? 'border-red-400 bg-red-50 text-red-700 animate-shake'
-                  : selectedLeft
-                    ? 'border-gold bg-gold/40 text-forest hover:-translate-y-0.5 hover:border-forest active:translate-y-0.5'
-                    : 'border-forest/15 bg-white/60 text-forest/40'
-              }`}
-            >
-              {r}
-            </button>
-          ))}
+        </svg>
+
+        <div className="relative z-0 grid grid-cols-2 gap-x-8 gap-y-3 sm:gap-x-12">
+          {/* Left column */}
+          <div className="grid content-start gap-3">
+            {pairs.map((p) => {
+              const done = isMatched(p.left)
+              const selected = selectedLeft === p.left
+              const ci = colorIdx(p.left)
+              return (
+                <button
+                  key={p.left}
+                  ref={(el) => {
+                    if (el) leftRefs.current.set(p.left, el)
+                    else leftRefs.current.delete(p.left)
+                  }}
+                  onClick={() => handleLeft(p.left)}
+                  disabled={done || finished}
+                  className={`relative min-h-[52px] rounded-2xl border-[1.5px] px-3.5 py-3 text-left text-sm font-bold transition-all duration-150 ease-tactile ${
+                    done
+                      ? `${PAIR_STYLES[ci].card} text-forest/70 shadow-none`
+                      : selected
+                        ? 'border-forest bg-forest text-cream shadow-[0_4px_0_0_var(--forest-press)] -translate-y-0.5'
+                        : 'border-forest/25 bg-cream-light text-forest shadow-press-soft hover:-translate-y-0.5 hover:border-forest active:translate-y-1 active:shadow-none'
+                  }`}
+                >
+                  {done && (
+                    <Check
+                      size={15}
+                      className="absolute right-2 top-2 text-sage-deep"
+                      strokeWidth={3}
+                      aria-hidden="true"
+                    />
+                  )}
+                  {p.left}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Right column */}
+          <div className="grid content-start gap-3">
+            {rights.map((r) => {
+              const done = isMatched(r)
+              const ci = colorIdx(r)
+              const isWrong = wrongRight === r
+              return (
+                <button
+                  key={r}
+                  ref={(el) => {
+                    if (el) rightRefs.current.set(r, el)
+                    else rightRefs.current.delete(r)
+                  }}
+                  onClick={() => handleRight(r)}
+                  disabled={done || finished || !selectedLeft}
+                  className={`relative min-h-[52px] rounded-2xl border-[1.5px] px-3.5 py-3 text-left text-sm font-bold transition-all duration-150 ease-tactile ${
+                    done
+                      ? `${PAIR_STYLES[ci].card} text-forest/70 shadow-none`
+                      : isWrong
+                        ? 'animate-shake border-ember bg-ember/10 text-forest'
+                        : selectedLeft && !done
+                          ? 'border-gold bg-gold/40 text-forest shadow-[0_4px_0_0_var(--gold-press)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-none'
+                          : 'border-forest/25 bg-cream-light text-forest shadow-press-soft'
+                  }`}
+                >
+                  {done && (
+                    <Check
+                      size={15}
+                      className="absolute right-2 top-2 text-sage-deep"
+                      strokeWidth={3}
+                      aria-hidden="true"
+                    />
+                  )}
+                  {r}
+                </button>
+              )
+            })}
+          </div>
         </div>
       </div>
 
-      {matched.length > 0 && (
-        <div className="mt-6 flex flex-wrap gap-2">
-          {matched.map((m) => (
-            <span key={m.left} className="badge border-2 border-sage bg-sage/20 text-forest text-xs">
-              {m.left} ↔ {m.right}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {finished && (
-        <div className="mt-6 animate-pop-in rounded-xl border-2 border-sage bg-sage/15 p-4">
+      {finished && step.explanation && (
+        <div className="mt-5 animate-pop-in rounded-2xl border-[1.5px] border-sage bg-sage/10 p-4">
           <div className="flex items-center gap-2 font-bold text-forest">
-            <Check size={20} className="text-sage" strokeWidth={3} /> All matched!
+            <Check size={20} className="text-sage-deep" strokeWidth={3} /> All matched!
           </div>
-          {step.explanation && (
-            <p className="mt-2 text-sm font-medium text-forest/80">{step.explanation}</p>
-          )}
+          <div className="mt-2 flex gap-2.5 text-sm font-medium leading-relaxed text-forest/75">
+            <ChefHat size={17} className="mt-0.5 shrink-0 text-sage" aria-hidden="true" />
+            <span>{step.explanation}</span>
+          </div>
           {step.chef_tip && (
-            <div className="mt-2 flex gap-2 rounded-lg bg-gold/40 px-3 py-2 text-sm font-medium text-forest/85">
-              <ChefHat size={16} className="mt-0.5 shrink-0" />
-              <span>{step.chef_tip}</span>
+            <div className="mt-2.5 flex gap-2.5 rounded-xl border-l-4 border-gold bg-gold/25 px-3.5 py-2.5 text-sm font-medium text-forest/85">
+              <Lightbulb size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <span>
+                <strong>Chef tip:</strong> {step.chef_tip}
+              </span>
             </div>
           )}
         </div>
       )}
 
-      {hearts <= 0 && (
-        <p className="mt-4 text-sm font-bold text-red-600">
-          Out of hearts! Refill from the header to keep going.
+      {hearts <= 0 && !finished && (
+        <p className="mt-4 text-sm font-bold text-ember">
+          Out of hearts — refill from the card below to keep cooking.
         </p>
       )}
     </div>
   )
 }
 
-/* ---------- COOK INSTRUCTION step ---------- */
-function CookInstructionStep({ step, onContinue }) {
+/* ═══════════════ COOK INSTRUCTION step ═══════════════ */
+
+function CookInstructionStep({ step, stepNumber }) {
   return (
-    <div className="animate-pop-in">
-      <div className="mb-4 inline-flex items-center gap-2 rounded-full border-2 border-gold bg-gold/40 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-forest">
-        <ChefHat size={14} /> Kitchen Step
-      </div>
-      <div className="card border-2 border-sage/40 bg-white p-5 sm:p-6">
-        <p className="font-display text-lg font-semibold leading-relaxed text-forest sm:text-xl">
+    <div className="animate-fade-up">
+      <div className="card p-5 sm:p-7">
+        <div className="flex items-center justify-between gap-4">
+          <span
+            className="flex h-14 w-14 items-center justify-center rounded-full border-[1.5px] border-forest bg-gold font-display text-xl font-extrabold text-forest tabular-nums"
+            style={{ boxShadow: '0 3px 0 0 var(--forest)' }}
+            aria-hidden="true"
+          >
+            {stepNumber}
+          </span>
+          <ChefHat size={44} className="text-sage" strokeWidth={1.6} aria-hidden="true" />
+        </div>
+
+        <p className="mt-5 text-[22px] font-medium leading-snug text-forest sm:text-[26px]">
           {step.prompt_text}
         </p>
+
+        {step.explanation && (
+          <p className="mt-4 text-[15px] font-medium leading-relaxed text-forest/55">
+            {step.explanation}
+          </p>
+        )}
+
+        {step.chef_tip && (
+          <div className="mt-5 flex gap-3 rounded-r-xl border-l-4 border-gold bg-gold/25 px-4 py-3.5">
+            <ChefHat size={18} className="mt-0.5 shrink-0 text-forest" aria-hidden="true" />
+            <p className="text-sm font-medium leading-relaxed text-forest/85">
+              <strong className="font-extrabold">Chef tip:</strong> {step.chef_tip}
+            </p>
+          </div>
+        )}
       </div>
-      {step.explanation && (
-        <div className="mt-4 flex gap-2 rounded-xl bg-cream/80 border border-gold/60 px-4 py-3 text-sm font-medium text-forest/85">
-          <Lightbulb size={16} className="mt-0.5 shrink-0 text-[#B8912F]" />
-          <span>{step.explanation}</span>
-        </div>
-      )}
-      {step.chef_tip && (
-        <div className="mt-3 flex gap-2 rounded-xl bg-gold/35 px-4 py-3 text-sm font-medium text-forest/90">
-          <ChefHat size={16} className="mt-0.5 shrink-0" />
-          <span>
-            <strong>Chef tip:</strong> {step.chef_tip}
-          </span>
-        </div>
-      )}
-      <button onClick={onContinue} className="btn-primary mt-6 w-full">
-        Done — Next step <ArrowRight size={18} />
-      </button>
     </div>
   )
 }
 
-/* ---------- COOK TIMER step ---------- */
+/* ═══════════════ COOK TIMER step ═══════════════ */
+
 function CookTimerStep({ step, onContinue }) {
   const total = step.timer_seconds || 60
   const [remaining, setRemaining] = useState(total)
@@ -339,10 +566,7 @@ function CookTimerStep({ step, onContinue }) {
     return () => clearInterval(intervalRef.current)
   }, [running, remaining])
 
-  const start = () => {
-    if (done) return
-    setRunning(true)
-  }
+  const start = () => !done && setRunning(true)
   const pause = () => setRunning(false)
   const reset = () => {
     clearInterval(intervalRef.current)
@@ -351,127 +575,147 @@ function CookTimerStep({ step, onContinue }) {
     setRemaining(total)
   }
 
-  const progressPct = ((total - remaining) / total) * 100
+  const R = 100
+  const C = 2 * Math.PI * R
+  const progress = (total - remaining) / total
   const danger = remaining <= 10 && !done
 
   return (
-    <div className="animate-pop-in">
-      <div className="mb-4 inline-flex items-center gap-2 rounded-full border-2 border-gold bg-gold/40 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-forest">
-        <Timer size={14} /> Timed Step
-      </div>
+    <div className="animate-fade-up">
+      <div className="card p-5 text-center sm:p-7">
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full border-[1.5px] border-forest bg-gold px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-forest">
+          <Timer size={14} aria-hidden="true" /> Timed step
+        </div>
 
-      <div className="card border-2 border-forest/20 bg-white p-5 text-center sm:p-6">
-        <p className="font-display text-lg font-semibold leading-relaxed text-forest sm:text-xl">
+        <p className="mx-auto max-w-lg text-lg font-medium leading-snug text-forest sm:text-xl">
           {step.prompt_text}
         </p>
 
-        <div
-          className={`mx-auto mt-6 flex h-36 w-36 items-center justify-center rounded-full border-8 transition-colors duration-300 ${
-            done
-              ? 'border-sage bg-sage/20'
-              : danger
-                ? 'border-red-400 bg-red-50'
-                : 'border-forest/30 bg-cream/60'
-          }`}
-        >
-          <span
-            className={`font-display text-4xl font-extrabold tabular-nums ${
-              done ? 'text-sage' : danger ? 'text-red-600' : 'text-forest'
-            }`}
-          >
-            {done ? '✓' : formatTime(remaining)}
-          </span>
+        {/* Circular progress ring */}
+        <div className="relative mx-auto mt-6 h-56 w-56 sm:h-64 sm:w-64">
+          <svg viewBox="0 0 240 240" className="h-full w-full" aria-hidden="true">
+            <circle
+              cx="120"
+              cy="120"
+              r={R}
+              fill="none"
+              stroke="var(--forest)"
+              strokeOpacity="0.12"
+              strokeWidth="15"
+            />
+            <circle
+              cx="120"
+              cy="120"
+              r={R}
+              fill="none"
+              stroke={done ? 'var(--sage)' : danger ? 'var(--ember)' : 'var(--forest)'}
+              strokeWidth="15"
+              strokeLinecap="round"
+              strokeDasharray={C}
+              strokeDashoffset={C * (1 - progress)}
+              transform="rotate(-90 120 120)"
+              style={{ transition: 'stroke-dashoffset 1s linear, stroke 0.3s' }}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            {done ? (
+              <>
+                <Check size={44} className="text-sage" strokeWidth={3} aria-hidden="true" />
+                <span
+                  className="mt-1 font-display text-2xl font-extrabold text-sage animate-pulse"
+                  role="status"
+                  aria-live="polite"
+                >
+                  Done!
+                </span>
+              </>
+            ) : (
+              <>
+                <span
+                  className={`font-display text-5xl font-extrabold tabular-nums sm:text-6xl ${
+                    danger ? 'text-ember' : 'text-forest'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {formatTime(remaining)}
+                </span>
+                <span className="sr-only" role="timer" aria-live="polite">
+                  {formatTime(remaining)} remaining
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
-        {/* progress ring bar */}
-        <div className="mx-auto mt-5 h-3 w-full max-w-sm overflow-hidden rounded-full border border-forest/15 bg-white">
-          <div
-            className={`h-full rounded-full transition-all duration-1000 ease-linear ${
-              done ? 'bg-sage' : danger ? 'bg-red-400' : 'bg-gold'
-            }`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        <div className="mt-5 flex justify-center gap-3">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           {!done && (
             <>
-              <button
-                onClick={running ? pause : start}
-                className={running ? 'btn-secondary' : 'btn-primary'}
-              >
-                {running ? <Pause size={18} /> : <Play size={18} />}
+              <button onClick={running ? pause : start} className={running ? 'btn-secondary' : 'btn-primary'}>
+                {running ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
                 {running ? 'Pause' : 'Start'}
               </button>
               <button onClick={reset} className="btn-secondary">
-                <RotateCcw size={18} /> Reset
+                <RotateCcw size={18} aria-hidden="true" /> Reset
               </button>
             </>
           )}
         </div>
 
         {done && (
-          <p className="mt-4 font-bold text-sage">⏰ Time's up — nice work, chef!</p>
+          <p className="mt-4 font-bold text-sage-deep" role="status" aria-live="polite">
+            ⏰ Time's up — nice work, chef!
+          </p>
         )}
+
+        {step.explanation && (
+          <p className="mx-auto mt-5 max-w-lg text-sm font-medium leading-relaxed text-forest/55">
+            {step.explanation}
+          </p>
+        )}
+        {step.chef_tip && (
+          <div className="mx-auto mt-4 flex max-w-lg gap-3 rounded-r-xl border-l-4 border-gold bg-gold/25 px-4 py-3 text-left">
+            <ChefHat size={18} className="mt-0.5 shrink-0 text-forest" aria-hidden="true" />
+            <p className="text-sm font-medium leading-relaxed text-forest/85">
+              <strong className="font-extrabold">Chef tip:</strong> {step.chef_tip}
+            </p>
+          </div>
+        )}
+
+        {/* Quiet skip link */}
+        <button
+          onClick={onContinue}
+          className="mt-5 min-h-[44px] text-sm font-semibold text-forest/50 underline-offset-4 transition hover:text-forest hover:underline"
+        >
+          Skip timer &amp; continue
+        </button>
       </div>
-
-      {step.explanation && (
-        <div className="mt-4 flex gap-2 rounded-xl bg-cream/80 border border-gold/60 px-4 py-3 text-sm font-medium text-forest/85">
-          <Lightbulb size={16} className="mt-0.5 shrink-0 text-[#B8912F]" />
-          <span>{step.explanation}</span>
-        </div>
-      )}
-      {step.chef_tip && (
-        <div className="mt-3 flex gap-2 rounded-xl bg-gold/35 px-4 py-3 text-sm font-medium text-forest/90">
-          <ChefHat size={16} className="mt-0.5 shrink-0" />
-          <span>
-            <strong>Chef tip:</strong> {step.chef_tip}
-          </span>
-        </div>
-      )}
-
-      <button onClick={onContinue} className="btn-primary mt-6 w-full">
-        {done ? 'Next step' : 'Skip timer & continue'} <ArrowRight size={18} />
-      </button>
     </div>
   )
 }
 
-/* ---------- LessonPlayer ---------- */
+/* ═══════════════ LessonPlayer ═══════════════ */
+
 export default function LessonPlayer({ lesson, progress, onExit, onProgressChange, onComplete }) {
   const [stepIndex, setStepIndex] = useState(0)
   const [answered, setAnswered] = useState(false)
   const [completed, setCompleted] = useState(false)
   const [gainedXp, setGainedXp] = useState(0)
   const [refilling, setRefilling] = useState(false)
+  const [celebrateBurst, setCelebrateBurst] = useState(0)
 
   const hearts = progress?.hearts ?? 5
   const outOfHearts = hearts <= 0
 
   const steps = lesson.steps || []
   const current = steps[stepIndex]
-  const progressPct = completed
-    ? 100
-    : (stepIndex / Math.max(steps.length, 1)) * 100
+  const progressPct = completed ? 100 : (stepIndex / Math.max(steps.length, 1)) * 100
+  const isLast = stepIndex + 1 >= steps.length
 
-  const handleInlineRefill = async () => {
-    setRefilling(true)
-    try {
-      const updated = await api.refillHearts()
-      onProgressChange(updated)
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setRefilling(false)
-    }
-  }
+  const xpDisplay = useCountUp(gainedXp)
 
   const advance = useCallback(() => {
     setAnswered(false)
-    setStepIndex((i) => {
-      if (i + 1 >= steps.length) return i
-      return i + 1
-    })
+    setStepIndex((i) => (i + 1 >= steps.length ? i : i + 1))
   }, [steps.length])
 
   const handleAnswer = useCallback(
@@ -498,14 +742,26 @@ export default function LessonPlayer({ lesson, progress, onExit, onProgressChang
     }
   }, [onProgressChange])
 
+  const handleInlineRefill = async () => {
+    setRefilling(true)
+    try {
+      const updated = await api.refillHearts()
+      onProgressChange(updated)
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setRefilling(false)
+    }
+  }
+
   const handleContinue = useCallback(async () => {
-    if (stepIndex + 1 >= steps.length) {
-      // finish lesson
+    if (isLast) {
       try {
         const updated = await api.completeLesson(lesson.id)
         setGainedXp(lesson.xp_reward)
-        onProgressChange(updated)
         setCompleted(true)
+        setCelebrateBurst((b) => b + 1)
+        onProgressChange(updated)
         onComplete()
       } catch (err) {
         console.error(err)
@@ -513,122 +769,181 @@ export default function LessonPlayer({ lesson, progress, onExit, onProgressChang
     } else {
       advance()
     }
-  }, [stepIndex, steps.length, lesson, onProgressChange, advance, onComplete])
+  }, [isLast, lesson, onProgressChange, advance, onComplete])
 
-  // auto-advance after correct MCQ answer feedback window
+  // MCQ auto-advance after feedback window
   useEffect(() => {
     if (current && current.step_type === 'mcq' && answered) {
       const t = setTimeout(() => {
-        if (stepIndex + 1 >= steps.length) {
-          handleContinue()
-        } else {
-          advance()
-        }
-      }, 2200)
+        if (stepIndex + 1 >= steps.length) handleContinue()
+        else advance()
+      }, 2600)
       return () => clearTimeout(t)
     }
   }, [answered, current, stepIndex, steps.length, advance, handleContinue])
 
-  if (!current && !completed) {
-    return null
+  if (!current && !completed) return null
+
+  /* ── Completion celebration ── */
+  if (completed) {
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-cream px-6 text-center">
+        <ConfettiBurst trigger={celebrateBurst} count={80} big />
+        <div className="relative z-10 flex flex-col items-center animate-fade-up">
+          <span
+            className="flex h-24 w-24 items-center justify-center rounded-full border-[1.5px] border-forest bg-gold text-5xl"
+            style={{ boxShadow: '0 6px 0 0 var(--forest)' }}
+            aria-hidden="true"
+          >
+            <PartyPopper size={44} className="text-forest" />
+          </span>
+          <h1 className="mt-7 font-display text-4xl font-black leading-tight text-forest sm:text-5xl">
+            Lesson complete!
+          </h1>
+          <p className="mt-2 font-display text-lg font-semibold italic text-sage-deep">
+            {lesson.title}
+          </p>
+
+          <div
+            className="card mt-8 flex items-center gap-3 px-8 py-5 animate-xp-pop"
+            style={{ boxShadow: '0 6px 0 0 var(--forest)' }}
+          >
+            <span className="text-4xl" aria-hidden="true">⭐</span>
+            <span className="font-display text-4xl font-black text-forest tabular-nums">
+              +{xpDisplay} XP
+            </span>
+          </div>
+
+          <button onClick={onExit} className="btn-primary mt-9 min-w-[240px]">
+            Back to path <ArrowRight size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    )
   }
+
+  const canContinue =
+    current.step_type === 'mcq'
+      ? answered
+      : current.step_type === 'match'
+        ? answered
+        : true
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-cream">
-      {/* top bar with progress + exit */}
-      <div className="border-b-2 border-forest/15 bg-cream/95 px-4 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center gap-3">
+      {/* ── Header: exit + thick sage progress + counter ── */}
+      <div className="border-b-[1.5px] border-forest/15 bg-cream/95 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <button
             onClick={onExit}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-forest/20 bg-white text-forest transition hover:border-forest"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-forest bg-cream-light text-forest transition-all duration-150 hover:bg-cream active:translate-y-0.5"
+            style={{ boxShadow: '0 3px 0 0 var(--forest)' }}
             aria-label="Exit lesson"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
-          <div className="h-4 flex-1 overflow-hidden rounded-full border border-forest/15 bg-white">
+          <div
+            className="h-4 flex-1 overflow-hidden rounded-full border-[1.5px] border-forest/20 bg-cream-light"
+            role="progressbar"
+            aria-valuenow={Math.round(progressPct)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Lesson progress"
+          >
             <div
-              className="h-full rounded-full bg-sage transition-all duration-500"
+              className="h-full rounded-full bg-sage transition-all duration-500 ease-tactile"
               style={{ width: `${progressPct}%` }}
             />
           </div>
-          <span className="shrink-0 text-xs font-bold text-forest/70">
-            {Math.min(stepIndex + 1, steps.length)}/{steps.length}
+          <span className="shrink-0 text-sm font-extrabold text-forest/70 tabular-nums">
+            {stepIndex + 1} / {steps.length}
           </span>
         </div>
       </div>
 
-      {/* body */}
-      <div className="flex-1 overflow-y-auto px-4 py-6">
-        <div className="mx-auto max-w-2xl">
-          {outOfHearts && !completed && (
-            <div className="mb-5 animate-pop-in rounded-xl border-2 border-red-300 bg-red-50 p-4 text-center">
-              <p className="font-bold text-red-700">
-                ❤️ You're out of hearts! Refill to keep learning.
-              </p>
+      {/* ── Content ── */}
+      <div className="flex-1 overflow-y-auto px-4 py-6 sm:py-8">
+        <div className="relative mx-auto max-w-[640px]">
+          {/* Decorative doodles */}
+          <svg
+            viewBox="0 0 80 80"
+            className="pointer-events-none absolute -left-20 -top-6 hidden h-16 w-16 -rotate-12 opacity-40 xl:block"
+            aria-hidden="true"
+            fill="none"
+            stroke="var(--sage)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          >
+            <path d="M40 72 C40 50 38 30 34 12" />
+            <path d="M37 52 C28 48 22 40 22 30 C32 32 37 40 37 48" />
+            <path d="M39 38 C48 34 54 26 54 16 C44 18 39 26 39 34" />
+          </svg>
+          <svg
+            viewBox="0 0 80 80"
+            className="pointer-events-none absolute -right-20 top-0 hidden h-16 w-16 rotate-12 opacity-40 xl:block"
+            aria-hidden="true"
+            fill="none"
+            stroke="var(--gold)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          >
+            <circle cx="40" cy="40" r="8" />
+            <path d="M40 12 v12 M40 56 v12 M12 40 h12 M56 40 h12" />
+            <path d="M20 20 l8 8 M52 52 l8 8 M60 20 l-8 8 M28 52 l-8 8" />
+          </svg>
+
+          {/* Out-of-hearts inline card */}
+          {outOfHearts && (
+            <div
+              className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border-[1.5px] border-ember bg-cream-light px-4 py-3.5 animate-pop-in"
+              role="status"
+            >
+              <Heart size={22} className="shrink-0 fill-ember text-ember" aria-hidden="true" />
+              <div className="min-w-[180px] flex-1">
+                <p className="text-sm font-extrabold text-forest">
+                  You're out of hearts.
+                </p>
+                <p className="text-xs font-medium text-forest/60">
+                  Refill to keep cooking.
+                </p>
+              </div>
               <button
                 onClick={handleInlineRefill}
                 disabled={refilling}
-                className="btn-gold mt-3 text-sm"
+                className="btn-primary min-h-[44px] px-4 py-2 text-sm"
               >
-                <RefreshCw size={16} />
-                {refilling ? 'Refilling…' : 'Refill Hearts (5/5)'}
+                <RefreshCw size={15} aria-hidden="true" />
+                {refilling ? 'Refilling…' : 'Refill'}
               </button>
             </div>
           )}
 
-          {completed ? (
-            <div className="animate-pop-in text-center">
-              <div className="mx-auto flex h-24 w-24 animate-float items-center justify-center rounded-full bg-gold text-forest shadow-[0_8px_24px_rgba(21,55,13,0.2)]">
-                <PartyPopper size={44} />
-              </div>
-              <h2 className="mt-6 text-3xl font-extrabold text-forest sm:text-4xl">
-                Lesson complete!
-              </h2>
-              <p className="mt-2 font-display text-lg font-semibold text-sage">
-                {lesson.title}
-              </p>
-              <div className="mx-auto mt-6 flex max-w-xs flex-col gap-3">
-                <div className="card flex items-center justify-center gap-2 border-gold bg-gold/40 py-4">
-                  <span className="text-2xl">⭐</span>
-                  <span className="font-display text-2xl font-extrabold text-forest">
-                    +{gainedXp} XP
-                  </span>
-                </div>
-              </div>
-              <button onClick={onExit} className="btn-primary mt-8 w-full max-w-xs">
-                Continue <ArrowRight size={18} />
-              </button>
-            </div>
-          ) : current.step_type === 'mcq' ? (
-            <>
+          {/* Step content */}
+          <div key={stepIndex}>
+            {current.step_type === 'mcq' ? (
               <McqStep step={current} onAnswer={handleAnswer} hearts={hearts} />
-              {answered && current.step_type === 'mcq' && (
-                <button onClick={handleContinue} className="btn-primary mt-6 w-full">
-                  {stepIndex + 1 >= steps.length ? 'Finish lesson' : 'Continue'}{' '}
-                  <ArrowRight size={18} />
-                </button>
-              )}
-            </>
-          ) : current.step_type === 'match' ? (
-            <>
-              <MatchStep
-                step={current}
-                onAnswer={handleAnswer}
-                onWrong={handleWrong}
-                hearts={hearts}
-              />
-              {answered && (
-                <button onClick={handleContinue} className="btn-primary mt-6 w-full">
-                  {stepIndex + 1 >= steps.length ? 'Finish lesson' : 'Continue'}{' '}
-                  <ArrowRight size={18} />
-                </button>
-              )}
-            </>
-          ) : current.step_type === 'cook_timer' ? (
-            <CookTimerStep step={current} onContinue={handleContinue} />
-          ) : (
-            <CookInstructionStep step={current} onContinue={handleContinue} />
-          )}
+            ) : current.step_type === 'match' ? (
+              <MatchStep step={current} onWrong={handleWrong} hearts={hearts} />
+            ) : current.step_type === 'cook_timer' ? (
+              <CookTimerStep step={current} onContinue={handleContinue} />
+            ) : (
+              <CookInstructionStep step={current} stepNumber={stepIndex + 1} />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Sticky footer with Continue ── */}
+      <div className="border-t-[1.5px] border-forest/15 bg-cream/95 px-4 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-[640px] justify-end">
+          <button
+            onClick={handleContinue}
+            disabled={!canContinue}
+            className="btn-primary w-full sm:w-auto sm:min-w-[220px]"
+          >
+            {isLast ? 'Complete lesson' : 'Continue'}
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>
