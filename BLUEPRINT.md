@@ -63,14 +63,16 @@ COOKING-GAME/
 | `lessons` | `id`, `unit_id` → units, `order_index`, `title`, `xp_reward`, `lesson_type` (`"quiz"` \| `"cooking"`) |
 | `steps` | `id`, `lesson_id` → lessons, `order_index`, `step_type` (`"mcq"` \| `"match"` \| `"cook_timer"` \| `"cook_instruction"`), `prompt_text`, `options_json` (JSON string), `correct_answer`, `explanation`, `timer_seconds` (nullable), `chef_tip` |
 | `user_progress` | `id` (default user `1`), `xp` (default `0`), `streak_days` (default `1`), `hearts` (default `5`, max `5`), `completed_lesson_ids_json` (JSON list) |
+| `duels` | Cook-Off races: `id`, `user_id`, `lesson_id`, `country_id`, `opponent_name`, `opponent_emoji`, `opponent_level`, `opponent_step_seconds_json` (per-step race schedule), `status` (`active/won/lost`), `player_seconds`, `xp_awarded`, `created_at` |
 
 Relationships: `Country 1—N Unit 1—N Lesson 1—N Step`, cascade delete-orphan.
 Single default user row with `id = 1`.
 
-### Seed Data
-- **🇮🇳 India** — Unit 1 *The Masala Box & Aromatics* (Whole vs. Ground Spices quiz, Tadka quiz, Ginger-Garlic-Onion Base cooking); Unit 2 *Classic Foundations & Dishes* (Dal Tadka cooking, Jeera Rice cooking).
-- **🇮🇹 Italy** — Unit 1 *The Italian Pantry* (Olive Oil/Herbs/Pasta Shapes quiz, Soffritto cooking); Unit 2 *Mother Sauces & Classics* (Pomodoro cooking, Cacio e Pepe quiz+cooking).
-- 9 lessons total, ~40 steps, ~330 XP total.
+### Seed Data (declarative `CONTENT` list in seed.py, incremental per country)
+- **8 countries, 27 lessons, 129 steps**: 🇮🇳 India (5 lessons), 🇮🇹 Italy (4),
+  🇲🇽 Mexico, 🇯🇵 Japan, 🇹🇭 Thailand, 🇫🇷 France, 🇨🇳 China, 🇲🇦 Morocco (3 each).
+- Idempotent **per country by name**: databases seeded with the old 2-country
+  content simply gain the 6 new countries on next startup; existing rows untouched.
 
 ---
 
@@ -92,6 +94,10 @@ Base URL: `http://localhost:8000/api`
 | POST | `/api/progress/lose-heart` | Decrement hearts (min 0) |
 | POST | `/api/progress/refill-hearts` | Refill hearts to 5 |
 | POST | `/api/lessons/{lesson_id}/complete` | Mark complete, award `xp_reward`, return updated progress |
+| POST | `/api/duels/start` | Body `{country_id?}` → matchmaking: picks the best unlocked lesson, generates a same-level opponent + per-step race schedule → `{duel, lesson}` |
+| POST | `/api/duels/{duel_id}/complete` | Body `{elapsed_seconds, won}` → records result, awards **25 XP (win) / 10 XP (loss)** once → `{duel, xp_awarded, progress}` |
+
+`GET /api/progress` also returns `duels_played` / `duels_won` (TopBar 🏆 pill).
 
 **Unlock rule**: first lesson of the curriculum is unlocked by default; lesson *n*
 is unlocked when lesson *n-1* (global order across units) is in

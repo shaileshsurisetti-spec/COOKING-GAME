@@ -92,6 +92,44 @@ class ProgressOut(BaseModel):
     streak_days: int
     hearts: int
     completed_lesson_ids: List[int] = []
+    duels_played: int = 0
+    duels_won: int = 0
 
     class Config:
         from_attributes = True
+
+
+class DuelStartIn(BaseModel):
+    country_id: Optional[int] = None
+
+
+class DuelCompleteIn(BaseModel):
+    elapsed_seconds: float
+    won: bool
+
+
+class DuelOut(BaseModel):
+    id: int
+    lesson_id: int
+    country_id: int
+    opponent_name: str
+    opponent_emoji: str
+    opponent_level: int
+    opponent_step_seconds: List[float] = []
+    status: str = "active"
+    player_seconds: Optional[int] = None
+    xp_awarded: int = 0
+
+    class Config:
+        from_attributes = True
+
+
+class DuelStartOut(BaseModel):
+    duel: DuelOut
+    lesson: LessonOut
+
+
+class DuelResultOut(BaseModel):
+    duel: DuelOut
+    xp_awarded: int
+    progress: ProgressOut

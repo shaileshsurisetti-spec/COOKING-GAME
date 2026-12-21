@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
@@ -68,3 +70,23 @@ class UserProgress(Base):
     streak_days = Column(Integer, nullable=False, default=1)
     hearts = Column(Integer, nullable=False, default=5)  # max 5
     completed_lesson_ids_json = Column(Text, nullable=False, default="[]")  # JSON list of completed lesson IDs
+
+
+class Duel(Base):
+    """Cook-Off race: player vs a same-level opponent on one recipe."""
+
+    __tablename__ = "duels"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, nullable=False, default=1)
+    lesson_id = Column(Integer, ForeignKey("lessons.id"), nullable=False)
+    country_id = Column(Integer, nullable=False, default=1)
+    opponent_name = Column(String, nullable=False)
+    opponent_emoji = Column(String, nullable=False)
+    opponent_level = Column(Integer, nullable=False)
+    # JSON list of seconds the opponent takes per step (the race schedule)
+    opponent_step_seconds_json = Column(Text, nullable=False, default="[]")
+    status = Column(String, nullable=False, default="active")  # active | won | lost
+    player_seconds = Column(Integer, nullable=True)
+    xp_awarded = Column(Integer, nullable=False, default=0)
+    created_at = Column(String, nullable=False, default=lambda: datetime.utcnow().isoformat())

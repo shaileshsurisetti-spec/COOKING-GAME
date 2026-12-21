@@ -1,10 +1,27 @@
+import json
+import random
+from typing import List
+
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from database import Base, engine, get_db
-from models import Country, Lesson, Step, Unit, UserProgress
-from schemas import CountryOut, CurriculumLessonOut, CurriculumOut, CurriculumUnitOut, LessonOut, ProgressOut, StepOut
+from models import Country, Duel, Lesson, Step, Unit, UserProgress
+from schemas import (
+    CountryOut,
+    CurriculumLessonOut,
+    CurriculumOut,
+    CurriculumUnitOut,
+    DuelCompleteIn,
+    DuelOut,
+    DuelResultOut,
+    DuelStartIn,
+    DuelStartOut,
+    LessonOut,
+    ProgressOut,
+    StepOut,
+)
 from seed import seed_database
 
 app = FastAPI(title="Culinary Duo API", description="Gamified cooking learning platform")
@@ -34,15 +51,35 @@ def get_user_progress(db: Session) -> UserProgress:
     return user
 
 
-import json
-
-
 def parse_completed(user: UserProgress) -> list:
     try:
         ids = json.loads(user.completed_lesson_ids_json or "[]")
         return ids if isinstance(ids, list) else []
     except (json.JSONDecodeError, TypeError):
         return []
+
+
+def duel_stats(db: Session) -> tuple:
+    played = (
+        db.query(Duel)
+        .filter(Duel.user_id == 1, Duel.status.in_(["won", "lost"]))
+        .count()
+    )
+    won = db.query(Duel).filter(Duel.user_id == 1, Duel.status == "won").count()
+    return played, won
+
+
+def progress_out(user: UserProgress, db: Session) -> ProgressOut:
+    played, won = duel_stats(db)
+    return ProgressOut(
+        id=user.id,
+        xp=user.xp,
+        streak_days=user.streak_days,
+        hearts=user.hearts,
+        completed_lesson_ids=parse_completed(user),
+        duels_played=played,
+        duels_won=won,
+    )
 
 
 def step_to_out(step: Step) -> StepOut:
@@ -183,13 +220,7 @@ def get_lesson(lesson_id: int, db: Session = Depends(get_db)):
 @app.get("/api/progress", response_model=ProgressOut)
 def get_progress(db: Session = Depends(get_db)):
     user = get_user_progress(db)
-    return ProgressOut(
-        id=user.id,
-        xp=user.xp,
-        streak_days=user.streak_days,
-        hearts=user.hearts,
-        completed_lesson_ids=parse_completed(user),
-    )
+    return progress_out(user, db)
 
 
 @app.post("/api/progress/lose-heart", response_model=ProgressOut)
@@ -199,13 +230,7 @@ def lose_heart(db: Session = Depends(get_db)):
         user.hearts -= 1
     db.commit()
     db.refresh(user)
-    return ProgressOut(
-        id=user.id,
-        xp=user.xp,
-        streak_days=user.streak_days,
-        hearts=user.hearts,
-        completed_lesson_ids=parse_completed(user),
-    )
+    return progress_out(user, db)
 
 
 @app.post("/api/progress/refill-hearts", response_model=ProgressOut)
@@ -214,13 +239,7 @@ def refill_hearts(db: Session = Depends(get_db)):
     user.hearts = 5
     db.commit()
     db.refresh(user)
-    return ProgressOut(
-        id=user.id,
-        xp=user.xp,
-        streak_days=user.streak_days,
-        hearts=user.hearts,
-        completed_lesson_ids=parse_completed(user),
-    )
+    return progress_out(user, db)
 
 
 @app.post("/api/lessons/{lesson_id}/complete", response_model=ProgressOut)
@@ -238,12 +257,163 @@ def complete_lesson(lesson_id: int, db: Session = Depends(get_db)):
         db.commit()
         db.refresh(user)
 
-    return ProgressOut(
-        id=user.id,
-        xp=user.xp,
-        streak_days=user.streak_days,
-        hearts=user.hearts,
-        completed_lesson_ids=parse_completed(user),
+    return progress_out(user, db)
+
+
+# ──────────────────────────────────────────────────────────────
+# Cook-Off: race an opponent of the same level through one recipe
+# ──────────────────────────────────────────────────────────────
+
+OPPONENTS = [
+    ("Chef Marco", "👨‍🍳"),
+    ("Chef Yuki", "👩‍🍳"),
+    ("Chef Amara", "🧑‍🍳"),
+    ("Chef Pierre", "👨‍🍳"),
+    ("Chef Ling", "👩‍🍳"),
+    ("Chef Farah", "🧑‍🍳"),
+    ("Chef Diego", "👨‍🍳"),
+    ("Chef Sofia", "👩‍🍳"),
+    ("Chef Raj", "👨‍🍳"),
+    ("Chef Luca", "🧑‍🍳"),
+]
+
+
+def _build_opponent_schedule(steps: list, level: int) -> List[float]:
+    """Seconds the opponent needs per step — fair at the same level, with
+    human-ish jitter. Higher levels cook a touch faster."""
+    factor = max(0.7, 1.1 - (level - 1) * 0.03)
+    schedule = []
+    for s in steps:
+        if s.step_type == "mcq":
+            base = random.uniform(6, 10)
+        elif s.step_type == "match":
+            base = random.uniform(11, 16)
+        elif s.step_type == "cook_timer":
+            base = (s.timer_seconds or 30) * random.uniform(0.55, 0.85)
+        else:
+            base = random.uniform(5, 9)
+        schedule.append(round(base * factor * random.uniform(0.92, 1.1), 1))
+    return schedule
+
+
+def _pick_duel_lesson(db: Session, country_id, completed: set):
+    """Pick a cooking lesson that is unlocked (or closest to it)."""
+    q = db.query(Lesson).join(Unit)
+    if country_id:
+        q = q.filter(Unit.country_id == country_id)
+    lessons = q.order_by(Unit.order_index, Lesson.order_index).all()
+    if not lessons:
+        raise HTTPException(status_code=404, detail="No lessons available")
+
+    # Sequential unlock within this set
+    unlocked = set()
+    for i, les in enumerate(lessons):
+        if i == 0 or lessons[i - 1].id in completed:
+            unlocked.add(les.id)
+
+    pending = [l for l in lessons if l.id not in completed]
+    cooking_pending = [l for l in pending if l.lesson_type == "cooking"]
+    unlocked_pending = [l for l in pending if l.id in unlocked]
+    unlocked_cooking = [l for l in unlocked_pending if l.lesson_type == "cooking"]
+
+    if unlocked_cooking:
+        return unlocked_cooking[0]
+    if unlocked_pending:
+        return unlocked_pending[0]
+    if cooking_pending:
+        return cooking_pending[0]
+    if pending:
+        return pending[0]
+    # Everything complete → replay a random cooking lesson
+    cooking = [l for l in lessons if l.lesson_type == "cooking"] or lessons
+    return random.choice(cooking)
+
+
+@app.post("/api/duels/start", response_model=DuelStartOut)
+def start_duel(body: DuelStartIn, db: Session = Depends(get_db)):
+    user = get_user_progress(db)
+    completed = set(parse_completed(user))
+    lesson = _pick_duel_lesson(db, body.country_id, completed)
+    level = user.xp // 100 + 1
+    name, emoji = random.choice(OPPONENTS)
+    schedule = _build_opponent_schedule(
+        sorted(lesson.steps, key=lambda s: s.order_index), level
+    )
+
+    duel = Duel(
+        user_id=user.id,
+        lesson_id=lesson.id,
+        country_id=body.country_id or lesson.unit.country_id,
+        opponent_name=name,
+        opponent_emoji=emoji,
+        opponent_level=level,
+        opponent_step_seconds_json=json.dumps(schedule),
+        status="active",
+    )
+    db.add(duel)
+    db.commit()
+    db.refresh(duel)
+
+    try:
+        schedule_out = [float(x) for x in json.loads(duel.opponent_step_seconds_json)]
+    except (json.JSONDecodeError, TypeError):
+        schedule_out = []
+
+    return DuelStartOut(
+        duel=DuelOut(
+            id=duel.id,
+            lesson_id=duel.lesson_id,
+            country_id=duel.country_id,
+            opponent_name=duel.opponent_name,
+            opponent_emoji=duel.opponent_emoji,
+            opponent_level=duel.opponent_level,
+            opponent_step_seconds=schedule_out,
+            status=duel.status,
+            player_seconds=duel.player_seconds,
+            xp_awarded=duel.xp_awarded,
+        ),
+        lesson=lesson_to_out(lesson),
+    )
+
+
+@app.post("/api/duels/{duel_id}/complete", response_model=DuelResultOut)
+def complete_duel(duel_id: int, body: DuelCompleteIn, db: Session = Depends(get_db)):
+    duel = db.query(Duel).filter(Duel.id == duel_id).first()
+    if not duel:
+        raise HTTPException(status_code=404, detail="Duel not found")
+    if duel.user_id != 1:
+        raise HTTPException(status_code=403, detail="Not your duel")
+
+    user = get_user_progress(db)
+    if duel.status == "active":
+        duel.status = "won" if body.won else "lost"
+        duel.player_seconds = int(round(body.elapsed_seconds))
+        duel.xp_awarded = 25 if body.won else 10
+        user.xp += duel.xp_awarded
+        db.commit()
+        db.refresh(duel)
+        db.refresh(user)
+
+    try:
+        schedule_out = [float(x) for x in json.loads(duel.opponent_step_seconds_json)]
+    except (json.JSONDecodeError, TypeError):
+        schedule_out = []
+
+    return DuelResultOut(
+        duel=DuelOut(
+            id=duel.id,
+            lesson_id=duel.lesson_id,
+            country_id=duel.country_id,
+            opponent_name=duel.opponent_name,
+            opponent_emoji=duel.opponent_emoji,
+            opponent_level=duel.opponent_level,
+            opponent_step_seconds=schedule_out,
+            status=duel.status,
+            player_seconds=duel.player_seconds,
+            xp_awarded=duel.xp_awarded,
+        ),
+        xp_awarded=duel.xp_awarded,
+        progress=progress_out(user, db),
     )
 
 

@@ -695,13 +695,17 @@ function CookTimerStep({ step, onContinue }) {
 
 /* ═══════════════ LessonPlayer ═══════════════ */
 
-export default function LessonPlayer({ lesson, progress, onExit, onProgressChange, onComplete }) {
+export default function LessonPlayer({ lesson, duel, progress, onExit, onProgressChange, onComplete }) {
   const [stepIndex, setStepIndex] = useState(0)
   const [answered, setAnswered] = useState(false)
   const [completed, setCompleted] = useState(false)
   const [gainedXp, setGainedXp] = useState(0)
   const [refilling, setRefilling] = useState(false)
   const [celebrateBurst, setCelebrateBurst] = useState(0)
+  // Cook-Off race state
+  const [duelElapsed, setDuelElapsed] = useState(0)
+  const [duelResult, setDuelResult] = useState(null) // {won, finalSeconds, opponentTotal, xp}
+  const duelStartRef = useRef(null)
 
   const hearts = progress?.hearts ?? 5
   const outOfHearts = hearts <= 0
@@ -712,6 +716,29 @@ export default function LessonPlayer({ lesson, progress, onExit, onProgressChang
   const isLast = stepIndex + 1 >= steps.length
 
   const xpDisplay = useCountUp(gainedXp)
+
+  /* ── Cook-Off: opponent schedule math + real-time race clock ── */
+  const opponentSchedule = duel?.opponent_step_seconds || []
+  const opponentTotal = opponentSchedule.reduce((a, b) => a + b, 0)
+  const opponentPct =
+    opponentTotal > 0 ? Math.min(100, (duelElapsed / opponentTotal) * 100) : 0
+  const opponentCum = []
+  let acc = 0
+  for (const s of opponentSchedule) {
+    acc += s
+    opponentCum.push(acc)
+  }
+  const opponentDoneSteps = opponentCum.filter((t) => duelElapsed >= t).length
+  const opponentFinished = duelElapsed >= opponentTotal
+
+  useEffect(() => {
+    if (!duel || completed) return
+    if (duelStartRef.current === null) duelStartRef.current = Date.now()
+    const id = setInterval(() => {
+      setDuelElapsed((Date.now() - duelStartRef.current) / 1000)
+    }, 250)
+    return () => clearInterval(id)
+  }, [duel, completed])
 
   const advance = useCallback(() => {
     setAnswered(false)
@@ -758,10 +785,29 @@ export default function LessonPlayer({ lesson, progress, onExit, onProgressChang
     if (isLast) {
       try {
         const updated = await api.completeLesson(lesson.id)
-        setGainedXp(lesson.xp_reward)
+        if (duel) {
+          // Race over: compare your finish time with the opponent's schedule
+          const finalSeconds =
+            (Date.now() - (duelStartRef.current || Date.now())) / 1000
+          const won = finalSeconds <= opponentTotal
+          const res = await api.completeDuel(duel.id, {
+            elapsed_seconds: finalSeconds,
+            won,
+          })
+          setDuelResult({
+            won: res.duel.status === 'won',
+            finalSeconds,
+            opponentTotal,
+            xp: res.xp_awarded,
+          })
+          setGainedXp(lesson.xp_reward + res.xp_awarded)
+          onProgressChange(res.progress)
+        } else {
+          setGainedXp(lesson.xp_reward)
+          onProgressChange(updated)
+        }
         setCompleted(true)
         setCelebrateBurst((b) => b + 1)
-        onProgressChange(updated)
         onComplete()
       } catch (err) {
         console.error(err)
@@ -769,7 +815,7 @@ export default function LessonPlayer({ lesson, progress, onExit, onProgressChang
     } else {
       advance()
     }
-  }, [isLast, lesson, onProgressChange, advance, onComplete])
+  }, [isLast, lesson, duel, opponentTotal, onProgressChange, advance, onComplete])
 
   // MCQ auto-advance after feedback window
   useEffect(() => {
@@ -784,28 +830,63 @@ export default function LessonPlayer({ lesson, progress, onExit, onProgressChang
 
   if (!current && !completed) return null
 
-  /* ── Completion celebration ── */
+  /* ── Completion celebration (or Cook-Off race result) ── */
   if (completed) {
+    const isVictory = Boolean(duelResult?.won)
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-cream px-6 text-center">
         <ConfettiBurst trigger={celebrateBurst} count={80} big />
         <div className="relative z-10 flex flex-col items-center animate-fade-up">
           <span
-            className="flex h-24 w-24 items-center justify-center rounded-full border-[1.5px] border-forest bg-gold text-5xl"
+            className={`flex h-24 w-24 items-center justify-center rounded-full border-[1.5px] border-forest text-5xl ${
+              duelResult && !isVictory ? 'bg-cream-light' : 'bg-gold'
+            }`}
             style={{ boxShadow: '0 6px 0 0 var(--forest)' }}
             aria-hidden="true"
           >
-            <PartyPopper size={44} className="text-forest" />
+            {duelResult ? (
+              <span className="text-5xl">{isVictory ? '🏆' : '💪'}</span>
+            ) : (
+              <PartyPopper size={44} className="text-forest" />
+            )}
           </span>
+
           <h1 className="mt-7 font-display text-4xl font-black leading-tight text-forest sm:text-5xl">
-            Lesson complete!
+            {duelResult
+              ? isVictory
+                ? 'Victory!'
+                : 'So close!'
+              : 'Lesson complete!'}
           </h1>
           <p className="mt-2 font-display text-lg font-semibold italic text-sage-deep">
-            {lesson.title}
+            {duelResult
+              ? isVictory
+                ? `You outcooked ${duel.opponent_name}!`
+                : `${duel.opponent_name} was faster this time.`
+              : lesson.title}
           </p>
 
+          {/* Race summary */}
+          {duelResult && duel && (
+            <div
+              className="mt-5 flex items-center gap-4 rounded-2xl border-[1.5px] border-forest bg-cream-light px-5 py-3 text-sm font-extrabold text-forest"
+              style={{ boxShadow: '0 4px 0 0 var(--forest)' }}
+            >
+              <span className="tabular-nums">
+                You {formatTime(Math.floor(duelResult.finalSeconds))}
+              </span>
+              <span className={isVictory ? 'text-sage-deep' : 'text-ember'}>
+                VS
+              </span>
+              <span className="tabular-nums">
+                {duel.opponent_emoji} {duel.opponent_name.replace('Chef ', '')}{' '}
+                {formatTime(Math.floor(duelResult.opponentTotal))}
+              </span>
+            </div>
+          )}
+
           <div
-            className="card mt-8 flex items-center gap-3 px-8 py-5 animate-xp-pop"
+            className="card mt-6 flex items-center gap-3 px-8 py-5 animate-xp-pop"
             style={{ boxShadow: '0 6px 0 0 var(--forest)' }}
           >
             <span className="text-4xl" aria-hidden="true">⭐</span>
@@ -813,8 +894,15 @@ export default function LessonPlayer({ lesson, progress, onExit, onProgressChang
               +{xpDisplay} XP
             </span>
           </div>
+          <p className="mt-2 text-xs font-bold text-forest/55 tabular-nums">
+            {duelResult
+              ? `${lesson.xp_reward} lesson · +${duelResult.xp} duel ${
+                  isVictory ? 'win' : 'consolation'
+                }`
+              : 'Lesson reward'}
+          </p>
 
-          <button onClick={onExit} className="btn-primary mt-9 min-w-[240px]">
+          <button onClick={onExit} className="btn-primary mt-8 min-w-[240px]">
             Back to path <ArrowRight size={18} aria-hidden="true" />
           </button>
         </div>
@@ -842,22 +930,93 @@ export default function LessonPlayer({ lesson, progress, onExit, onProgressChang
           >
             <X size={20} />
           </button>
-          <div
-            className="h-4 flex-1 overflow-hidden rounded-full border-[1.5px] border-forest/20 bg-cream-light"
-            role="progressbar"
-            aria-valuenow={Math.round(progressPct)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Lesson progress"
-          >
-            <div
-              className="h-full rounded-full bg-sage transition-all duration-500 ease-tactile"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-          <span className="shrink-0 text-sm font-extrabold text-forest/70 tabular-nums">
-            {stepIndex + 1} / {steps.length}
-          </span>
+          {duel ? (
+            /* ── Cook-Off: twin race bars + clock ── */
+            <div className="flex flex-1 flex-col gap-1.5" aria-label="Race progress">
+              <div className="flex items-center gap-2">
+                <span className="w-14 shrink-0 truncate text-[11px] font-extrabold text-forest">
+                  You
+                </span>
+                <div
+                  className="h-2.5 flex-1 overflow-hidden rounded-full border border-forest/20 bg-cream-light"
+                  role="progressbar"
+                  aria-valuenow={Math.round(progressPct)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Your progress"
+                >
+                  <div
+                    className="h-full rounded-full bg-sage transition-all duration-500 ease-tactile"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+                <span className="shrink-0 text-[10px] font-extrabold text-forest/70 tabular-nums">
+                  {Math.min(stepIndex + 1, steps.length)}/{steps.length}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-14 shrink-0 truncate text-[11px] font-extrabold text-forest"
+                  title={duel.opponent_name}
+                >
+                  {duel.opponent_emoji} {duel.opponent_name.replace('Chef ', '')}
+                </span>
+                <div
+                  className="h-2.5 flex-1 overflow-hidden rounded-full border border-forest/20 bg-cream-light"
+                  role="progressbar"
+                  aria-valuenow={Math.round(opponentPct)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={`${duel.opponent_name} progress`}
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ease-linear ${
+                      opponentFinished ? 'bg-ember' : 'bg-forest'
+                    }`}
+                    style={{ width: `${opponentPct}%` }}
+                  />
+                </div>
+                <span className="shrink-0 text-[10px] font-extrabold text-forest/70 tabular-nums">
+                  {Math.min(opponentDoneSteps + 1, steps.length)}/{steps.length}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-[10px] font-bold text-forest/60">
+                <span className="tabular-nums" aria-live="off">
+                  ⏱ {formatTime(Math.floor(duelElapsed))}
+                </span>
+                {opponentFinished ? (
+                  <span className="text-ember" role="status">
+                    {duel.opponent_name} finished!
+                  </span>
+                ) : (
+                  <span className="tabular-nums">
+                    est {formatTime(Math.floor(opponentTotal))}
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div
+                className="h-4 flex-1 overflow-hidden rounded-full border-[1.5px] border-forest/20 bg-cream-light"
+                role="progressbar"
+                aria-valuenow={Math.round(progressPct)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Lesson progress"
+              >
+                <div
+                  className="h-full rounded-full bg-sage transition-all duration-500 ease-tactile"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <span className="shrink-0 text-sm font-extrabold text-forest/70 tabular-nums">
+                {stepIndex + 1} / {steps.length}
+              </span>
+            </>
+          )}
         </div>
       </div>
 

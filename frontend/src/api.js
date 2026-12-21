@@ -25,6 +25,17 @@ export const api = {
   refillHearts: () => request('/progress/refill-hearts', { method: 'POST' }),
   completeLesson: (lessonId) =>
     request(`/lessons/${lessonId}/complete`, { method: 'POST' }),
+  // Cook-Off duel mode
+  startDuel: (countryId) =>
+    request('/duels/start', {
+      method: 'POST',
+      body: JSON.stringify({ country_id: countryId ?? null }),
+    }),
+  completeDuel: (duelId, payload) =>
+    request(`/duels/${duelId}/complete`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 }
 
 export default api
