@@ -1,4 +1,11 @@
-"""Seed data for Culinary Duo — India and Italy curricula."""
+"""Seed data for Culinary Duo.
+
+Declarative and incremental:
+- CONTENT lists every country, unit, lesson and step.
+- seed_database() runs on FastAPI startup (and via `python seed.py`).
+- Idempotent per country: existing countries are never touched, so new
+  countries are appended to databases seeded by older versions.
+"""
 import json
 
 from database import SessionLocal, engine, Base
@@ -9,378 +16,1008 @@ def _j(obj) -> str:
     return json.dumps(obj)
 
 
+# ═══════════════════════════════════════════════════════════════
+# Content: 8 countries → units → lessons → steps
+# step keys: type, prompt, options, answer, why, tip, seconds
+# ═══════════════════════════════════════════════════════════════
+CONTENT = [
+    # ───────────────────────── India 🇮🇳 ─────────────────────────
+    {
+        "name": "India",
+        "flag": "🇮🇳",
+        "description": "Master the bold, layered flavours of India — from whole spices and sizzling tadka to comforting dals and fragrant rice.",
+        "tagline": "Spice, sizzle, soul — cook India like a pro.",
+        "units": [
+            {
+                "title": "The Masala Box & Aromatics",
+                "description": "Learn to wield whole and ground spices, master the sizzle of tadka, and build the ginger-garlic-onion base that powers almost every Indian dish.",
+                "lessons": [
+                    {
+                        "title": "Whole vs. Ground Spices",
+                        "type": "quiz",
+                        "xp": 20,
+                        "steps": [
+                            {"type": "mcq", "prompt": "Which of these is a WHOLE spice (not ground)?",
+                             "options": ["Turmeric powder", "Cumin seeds", "Garam masala powder", "Chilli powder"],
+                             "answer": "Cumin seeds",
+                             "why": "Whole spices like cumin seeds, mustard seeds and cardamom pods keep their volatile oils locked inside. Ground spices lose aroma quickly once powdered.",
+                             "tip": "Toast whole spices in a dry pan for 30 seconds to wake up their oils before grinding."},
+                            {"type": "mcq", "prompt": "When should you add ground spices like turmeric and chilli powder to a curry?",
+                             "options": ["At the very end, off the heat", "Into hot oil/fat at the start of cooking", "Only after the dish is plated", "They can be added anytime — it doesn't matter"],
+                             "answer": "Into hot oil/fat at the start of cooking",
+                             "why": "Ground spices need fat and gentle heat to bloom and release flavour. Adding them late means they stay raw and dusty.",
+                             "tip": "Bloom ground spices in oil for 20–30 seconds — never let them brown or they'll turn bitter."},
+                            {"type": "match", "prompt": "Match each spice to its flavour profile.",
+                             "options": [
+                                 {"left": "Cumin seeds", "right": "Earthy, warm, smoky"},
+                                 {"left": "Cardamom pods", "right": "Sweet, floral, aromatic"},
+                                 {"left": "Turmeric", "right": "Earthy, slightly bitter, golden colour"},
+                                 {"left": "Mustard seeds", "right": "Sharp, pungent, nutty"},
+                             ],
+                             "why": "Knowing flavour profiles helps you balance a dish — earthy cumin, sweet cardamom, golden turmeric, sharp mustard.",
+                             "tip": "Smell each spice before cooking — your nose is the best guide."},
+                            {"type": "mcq", "prompt": "Why do Indian cooks keep whole spices in a masala dabba (spice box)?",
+                             "options": ["For decoration", "Because whole spices stay fresh and fragrant far longer than ground ones", "Because whole spices are cheaper to ship", "To impress guests"],
+                             "answer": "Because whole spices stay fresh and fragrant far longer than ground ones",
+                             "why": "Whole spices can last 6–12 months. Once ground, their essential oils oxidise within weeks. Grind fresh in small batches for maximum flavour.",
+                             "tip": "Grind whole spices just before use with a mortar and pestle for the most fragrant garam masala."},
+                            {"type": "mcq", "prompt": "Which spice gives dal and curries their signature golden-yellow colour?",
+                             "options": ["Cumin", "Turmeric", "Coriander leaves", "Black pepper"],
+                             "answer": "Turmeric",
+                             "why": "Turmeric contains curcumin, which stains everything golden. A pinch colours a whole pot of dal beautifully.",
+                             "tip": "Turmeric stains hands and boards — wear gloves or rinse quickly with warm water."},
+                        ],
+                    },
+                    {
+                        "title": "The Art of Tadka / Tempering",
+                        "type": "quiz",
+                        "xp": 25,
+                        "steps": [
+                            {"type": "mcq", "prompt": "What is tadka (tempering)?",
+                             "options": ["A type of flatbread", "Blooming whole spices in hot fat and pouring the sizzle over a dish", "A slow-cooked stew", "A dessert made with spices"],
+                             "answer": "Blooming whole spices in hot fat and pouring the sizzle over a dish",
+                             "why": "Tadka is the technique of heating ghee or oil, frying spices and aromatics until they sizzle, then pouring that fragrant fat over the finished dish.",
+                             "tip": "Heat the fat until it shimmers but doesn't smoke — that's the perfect tadka temperature."},
+                            {"type": "mcq", "prompt": "In what order should you add spices to hot oil for tadka?",
+                             "options": ["Softest first, then hardest", "Hardest first (mustard, cumin), then softest (garlic, chilli, hing)", "All at once", "It doesn't matter"],
+                             "answer": "Hardest first (mustard, cumin), then softest (garlic, chilli, hing)",
+                             "why": "Hard whole spices need more time to crackle and release flavour. Delicate items like garlic and dried chillies go in last so they don't burn.",
+                             "tip": "Add mustard seeds first and wait for them to pop — that pop tells you the oil is hot enough."},
+                            {"type": "mcq", "prompt": "What does the popping of mustard seeds tell you?",
+                             "options": ["The oil is too hot", "The oil is at the right temperature and the seeds are releasing flavour", "The seeds are burnt", "Nothing — it's just noise"],
+                             "answer": "The oil is at the right temperature and the seeds are releasing flavour",
+                             "why": "Mustard seeds pop when their moisture flashes to steam. That sound is your cue that the tadka is ready for the next spice.",
+                             "tip": "Cover the pan loosely with a lid when mustard pops to stop splatter."},
+                            {"type": "match", "prompt": "Match each tadka ingredient to its role.",
+                             "options": [
+                                 {"left": "Mustard seeds", "right": "Pop first, sharp bite"},
+                                 {"left": "Cumin seeds", "right": "Earthy crackle"},
+                                 {"left": "Dried red chilli", "right": "Smoky heat"},
+                                 {"left": "Hing (asafoetida)", "right": "Garlicky, savoury depth"},
+                             ],
+                             "why": "Each tadka ingredient plays a distinct role — together they create the signature sizzle and aroma.",
+                             "tip": "Hing is potent — a tiny pinch goes a long way."},
+                            {"type": "mcq", "prompt": "When is tadka usually added to dal or vegetables?",
+                             "options": ["At the start of cooking", "At the very end, poured over the finished dish", "Only in the middle", "Never — it's only for decoration"],
+                             "answer": "At the very end, poured over the finished dish",
+                             "why": "Tadka is a finishing flourish. The sizzling spiced fat is poured over the hot dish at the end so its aroma hits you the moment you lift the lid.",
+                             "tip": "Pour tadka over the dish and immediately cover with a lid to trap the aroma."},
+                        ],
+                    },
+                    {
+                        "title": "Building the Ginger-Garlic-Onion Base",
+                        "type": "cooking",
+                        "xp": 40,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Prep your aromatics: Peel and finely chop 1 large onion. Mince 1 tbsp ginger and 1 tbsp garlic (or make a paste). Slice 1 green chilli. Gather 2 tbsp oil or ghee, 1 tsp cumin seeds, 1 tsp turmeric, 1 tsp coriander powder, ½ tsp chilli powder, ½ tsp garam masala, and salt to taste.",
+                             "why": "A good mise en place makes cooking calm and joyful.",
+                             "tip": "Fresh ginger-garlic paste beats store-bought every time — pound it with a pinch of salt in a mortar."},
+                            {"type": "cook_timer", "seconds": 20,
+                             "prompt": "Heat oil in a heavy pan on medium heat. Add cumin seeds and let them sizzle until fragrant.",
+                             "why": "Cumin sizzling in oil is the first aroma of Indian cooking.",
+                             "tip": "If cumin turns dark brown, the oil is too hot — reduce heat immediately."},
+                            {"type": "cook_timer", "seconds": 480,
+                             "prompt": "Add chopped onion with a pinch of salt. Cook on medium heat, stirring often, until deep golden-brown and sweet. Don't rush this step; browning builds flavour.",
+                             "why": "Slowly browned onions become sweet and form the backbone of the masala.",
+                             "tip": "Salt draws out onion moisture and helps it caramelise faster and more evenly."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Add ginger-garlic paste and green chilli. Stir until the raw smell disappears and it smells fragrant.",
+                             "why": "Cooking out the raw ginger-garlic smell is essential for depth.",
+                             "tip": "If the paste sticks, splash in a tablespoon of water to deglaze the pan."},
+                            {"type": "cook_timer", "seconds": 30,
+                             "prompt": "Add turmeric, coriander powder and chilli powder. Stir to bloom the spices in the onion base.",
+                             "why": "Blooming ground spices in the onion fat unlocks their full flavour.",
+                             "tip": "Add a splash of water if the spices start to catch — you want a thick paste, not burnt powder."},
+                            {"type": "cook_instruction",
+                             "prompt": "Taste and adjust salt. Your masala base is ready! This golden, fragrant base is the foundation for dals, curries and sabzis. Finish with garam masala for 30 seconds before serving your final dish.",
+                             "why": "This base is the secret behind restaurant-style Indian cooking.",
+                             "tip": "Make a double batch and freeze in ice-cube trays — future-you will thank you."},
+                        ],
+                    },
+                ],
+            },
+            {
+                "title": "Classic Foundations & Dishes",
+                "description": "Put your foundations to work: cook a comforting dal tadka and fluffy jeera rice — the heart of every Indian thali.",
+                "lessons": [
+                    {
+                        "title": "Dal Tadka Basics",
+                        "type": "cooking",
+                        "xp": 50,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Rinse 1 cup toor dal (or masoor dal). Add to a pot with 3 cups water, ½ tsp turmeric and ½ tsp salt. Bring to a boil, skim any foam, then simmer covered for 20–25 minutes until soft and mushy. Add water as needed to reach a soupy consistency.",
+                             "why": "Soft, mushy dal is the perfect canvas for tadka.",
+                             "tip": "Masoor dal (red lentils) cooks in 10 minutes and needs no soaking — perfect for weeknights."},
+                            {"type": "cook_timer", "seconds": 30,
+                             "prompt": "While dal simmers, make the tadka: heat 2 tbsp ghee in a small pan. Add 1 tsp mustard seeds and wait for them to pop, then 1 tsp cumin seeds.",
+                             "why": "The tadka is where the magic happens — spices blooming in ghee.",
+                             "tip": "Ghee gives the richest flavour, but any neutral oil works."},
+                            {"type": "cook_timer", "seconds": 30,
+                             "prompt": "Add 2 dried red chillies, 2 cloves garlic (sliced) and a pinch of hing. Fry until garlic is golden.",
+                             "why": "Garlic, chilli and hing add smoky heat and savoury depth.",
+                             "tip": "Hing is potent — a tiny pinch goes a long way. Don't skip it if you have it."},
+                            {"type": "cook_instruction",
+                             "prompt": "Pour the sizzling tadka directly over the hot dal. Immediately cover with a lid for 1 minute to trap the aroma. Stir, taste, and adjust salt and lemon juice.",
+                             "why": "Pouring hot tadka over dal creates an unforgettable aroma.",
+                             "tip": "A squeeze of lemon at the end brightens the whole pot."},
+                            {"type": "cook_instruction",
+                             "prompt": "Garnish with fresh coriander leaves and serve hot with rice or roti. You just made restaurant-style dal tadka!",
+                             "why": "Dal tadka is comfort food at its finest.",
+                             "tip": "Leftovers taste even better the next day — the flavours meld overnight."},
+                        ],
+                    },
+                    {
+                        "title": "Perfect Jeera Rice",
+                        "type": "cooking",
+                        "xp": 45,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Rinse 1 cup basmati rice under cold water until the water runs mostly clear. Soak for 15 minutes, then drain. Basmati soaking prevents breakage and gives long, fluffy grains.",
+                             "why": "Soaking is the secret to separate, non-sticky grains.",
+                             "tip": "Soaking is the secret to separate, non-sticky grains."},
+                            {"type": "cook_timer", "seconds": 20,
+                             "prompt": "Heat 1 tbsp ghee in a pot. Add 1 tsp cumin seeds and 1 bay leaf. Sizzle until fragrant.",
+                             "why": "Cumin and bay leaf perfume the rice from the start.",
+                             "tip": "Cumin is the star of jeera rice — don't skimp on it."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Add drained rice and stir gently for 1 minute to coat each grain in ghee.",
+                             "why": "Coating grains in ghee seals them so they stay separate.",
+                             "tip": "Coating in ghee seals the grains so they stay separate."},
+                            {"type": "cook_timer", "seconds": 720,
+                             "prompt": "Add 1¾ cups hot water and ½ tsp salt. Bring to a boil, then cover, reduce to low, and simmer. Do not lift the lid.",
+                             "why": "Steam cooking with the lid on gives fluffy, even rice.",
+                             "tip": "Lifting the lid releases steam and makes rice mushy — trust the timer."},
+                            {"type": "cook_instruction",
+                             "prompt": "Turn off heat and rest covered for 10 minutes. Fluff gently with a fork, remove the bay leaf, and serve. Perfect jeera rice!",
+                             "why": "Resting lets the steam finish cooking the rice evenly.",
+                             "tip": "Resting lets the steam finish cooking the rice evenly."},
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    # ───────────────────────── Italy 🇮🇹 ─────────────────────────
+    {
+        "name": "Italy",
+        "flag": "🇮🇹",
+        "description": "From pantry staples and slow soffritto to silky pomodoro and the bold simplicity of cacio e pepe — master the soul of Italian cooking.",
+        "tagline": "Simple ingredients, perfect technique — la dolce vita on a plate.",
+        "units": [
+            {
+                "title": "The Italian Pantry",
+                "description": "Stock your pantry like an Italian nonna: great olive oil, fresh herbs, and the right pasta shapes for every sauce.",
+                "lessons": [
+                    {
+                        "title": "Olive Oil, Herbs & Pasta Shapes",
+                        "type": "quiz",
+                        "xp": 20,
+                        "steps": [
+                            {"type": "mcq", "prompt": "What does 'extra virgin' mean for olive oil?",
+                             "options": ["It's the most processed", "It's extracted from olives by mechanical means only, with no heat or chemicals", "It means the oil is from extra-large olives", "It means it's blended with other oils"],
+                             "answer": "It's extracted from olives by mechanical means only, with no heat or chemicals",
+                             "why": "Extra virgin is the highest grade — cold-pressed, unrefined, with the most flavour and antioxidants. Use it for finishing, not high-heat frying.",
+                             "tip": "Taste good olive oil on its own — it should be fruity, peppery and grassy."},
+                            {"type": "mcq", "prompt": "When should you add fresh basil to a tomato sauce?",
+                             "options": ["At the start of a long simmer", "At the very end, off the heat", "It makes no difference", "Only as garnish, never in the sauce"],
+                             "answer": "At the very end, off the heat",
+                             "why": "Basil's delicate flavour and bright green colour fade with long cooking. Tear it in at the end for maximum aroma.",
+                             "tip": "Tear basil by hand — cutting bruises the leaves and darkens them."},
+                            {"type": "match", "prompt": "Match each pasta shape to its description.",
+                             "options": [
+                                 {"left": "Spaghetti", "right": "Long, thin strands"},
+                                 {"left": "Penne", "right": "Tube-shaped with angled ends"},
+                                 {"left": "Fusilli", "right": "Twisted spirals"},
+                                 {"left": "Farfalle", "right": "Bow-tie / butterfly"},
+                             ],
+                             "why": "Shape matters — tubes trap chunky sauces, strands suit silky sauces.",
+                             "tip": "Rigatoni's ridges are sauce magnets — perfect for ragù and baked pasta."},
+                            {"type": "mcq", "prompt": "Which pasta shape is best for holding a chunky ragù?",
+                             "options": ["Spaghetti", "Penne or rigatoni", "Angel hair", "Vermicelli"],
+                             "answer": "Penne or rigatoni",
+                             "why": "Tubes and ridges trap chunky sauce. Thin strands are best for light, silky sauces like cacio e pepe.",
+                             "tip": "Rigatoni's ridges are sauce magnets — perfect for ragù and baked pasta."},
+                            {"type": "mcq", "prompt": "How salty should pasta water be?",
+                             "options": ["Unsalted — salt the sauce instead", "Like seawater — about 1 tbsp salt per litre", "Just a pinch", "It doesn't matter"],
+                             "answer": "Like seawater — about 1 tbsp salt per litre",
+                             "why": "Pasta absorbs seasoned water as it cooks. Well-salted water seasons the pasta from the inside out.",
+                             "tip": "Salt the water after it boils — it dissolves faster and seasons evenly."},
+                        ],
+                    },
+                    {
+                        "title": "Making Aromatic Soffritto",
+                        "type": "cooking",
+                        "xp": 40,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Finely dice 1 onion, 1 carrot and 1 celery stalk — all roughly the same size. Mince 2 cloves garlic. This trio is the soffritto, the flavour foundation of Italian cooking.",
+                             "why": "Soffritto is the aromatic base for countless Italian dishes.",
+                             "tip": "The finer the dice, the more evenly it cooks and the sweeter the base."},
+                            {"type": "cook_timer", "seconds": 540,
+                             "prompt": "Heat 2 tbsp olive oil in a heavy pan on medium-low. Add onion, carrot and celery with a pinch of salt. Cook gently until soft and translucent — never browned.",
+                             "why": "Gentle cooking makes soffritto sweet, not bitter.",
+                             "tip": "Low and slow is the rule — browning makes soffritto bitter."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Add garlic and cook for 1 minute until fragrant. Do not let garlic brown.",
+                             "why": "Garlic added last stays fragrant without burning.",
+                             "tip": "Garlic burns in seconds — add it last, when the vegetables are almost done."},
+                            {"type": "cook_instruction",
+                             "prompt": "Your soffritto is ready! Use it as the base for pomodoro, ragù, minestrone or risotto. The sweet, aromatic base makes everything taste like it simmered all day.",
+                             "why": "Soffritto is the secret to deep Italian flavour.",
+                             "tip": "Soffritto freezes beautifully — make a big batch for future sauces."},
+                        ],
+                    },
+                ],
+            },
+            {
+                "title": "Mother Sauces & Classics",
+                "description": "Master two iconic Italian dishes: a bright, slow-simmered pomodoro and the deceptively simple cacio e pepe.",
+                "lessons": [
+                    {
+                        "title": "Authentic Pomodoro Sauce",
+                        "type": "cooking",
+                        "xp": 50,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Start with great tomatoes: 800g canned San Marzano tomatoes (crushed by hand) or ripe fresh tomatoes, blanched and peeled. Add 3 tbsp olive oil, 2 sliced garlic cloves, salt, and a pinch of sugar if tomatoes are acidic.",
+                             "why": "Great tomatoes are the soul of pomodoro.",
+                             "tip": "San Marzano tomatoes are sweeter and less acidic — worth seeking out."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Heat olive oil on medium-low. Add garlic and cook for 1 minute until fragrant but not browned.",
+                             "why": "Gentle garlic infuses the oil without bitterness.",
+                             "tip": "If garlic browns, the sauce will taste bitter — keep heat gentle."},
+                            {"type": "cook_timer", "seconds": 1500,
+                             "prompt": "Add tomatoes and a pinch of salt. Simmer on low for 25–30 minutes, stirring occasionally, until the oil separates and the sauce thickens.",
+                             "why": "Slow simmering concentrates flavour and sweetens the tomatoes.",
+                             "tip": "Slow simmering concentrates flavour — don't rush it on high heat."},
+                            {"type": "cook_instruction",
+                             "prompt": "Tear in fresh basil, drizzle with your best olive oil, and taste for salt. Serve over pasta with grated Parmesan. Buon appetito!",
+                             "why": "Fresh basil and good oil at the end make pomodoro shine.",
+                             "tip": "A splash of pasta water loosens the sauce and helps it cling to pasta."},
+                        ],
+                    },
+                    {
+                        "title": "Cacio e Pepe Technique",
+                        "type": "cooking",
+                        "xp": 55,
+                        "steps": [
+                            {"type": "mcq", "prompt": "What are the only three ingredients in authentic cacio e pepe?",
+                             "options": ["Tomato, mozzarella, basil", "Pasta, Pecorino Romano cheese, black pepper", "Cream, butter, parmesan", "Onion, pancetta, egg"],
+                             "answer": "Pasta, Pecorino Romano cheese, black pepper",
+                             "why": "Cacio means cheese, pepe means pepper. No cream, no butter — the magic is in the emulsion of cheese, pepper and starchy pasta water.",
+                             "tip": "Pecorino Romano is sharper and saltier than Parmesan — use it for authenticity."},
+                            {"type": "mcq", "prompt": "Why must you never add cheese directly to a boiling-hot pan?",
+                             "options": ["It makes the sauce too thick", "It clumps and turns stringy instead of melting into a silky sauce", "It loses all flavour", "It makes the pasta soggy"],
+                             "answer": "It clumps and turns stringy instead of melting into a silky sauce",
+                             "why": "High heat makes Pecorino seize and clump. The cheese must melt gently in warm pasta water to form a glossy emulsion.",
+                             "tip": "Off the heat, always — let the pasta cool for 30 seconds before adding cheese."},
+                            {"type": "cook_instruction",
+                             "prompt": "Cook 200g tonnarelli or spaghetti in well-salted water until very al dente. Reserve 1 cup of the starchy pasta water before draining — this is liquid gold.",
+                             "why": "Starchy pasta water is the key to a silky emulsion.",
+                             "tip": "Starchy water is the key to a silky sauce — never skip reserving it."},
+                            {"type": "cook_timer", "seconds": 30,
+                             "prompt": "Toast 1 tsp coarsely cracked black pepper in a dry pan for 30 seconds until fragrant. Add a ladle of pasta water and let it simmer.",
+                             "why": "Toasted pepper blooms in the pasta water.",
+                             "tip": "Toasted pepper is more aromatic — crack it fresh, don't use pre-ground."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Off the heat, add drained pasta to the pepper pan. Toss vigorously, adding pasta water gradually. Sprinkle in 80g finely grated Pecorino while tossing constantly until glossy and creamy.",
+                             "why": "Constant tossing creates the glossy, creamy emulsion.",
+                             "tip": "Toss, toss, toss — constant motion creates the emulsion."},
+                            {"type": "cook_instruction",
+                             "prompt": "Serve immediately in warm bowls with extra Pecorino and black pepper. Cacio e pepe waits for no one — eat it right away!",
+                             "why": "Cacio e pepe is best eaten the second it's made.",
+                             "tip": "Warm your bowls in the oven for 2 minutes so the sauce stays silky."},
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    # ───────────────────────── Mexico 🇲🇽 ─────────────────────────
+    {
+        "name": "Mexico",
+        "flag": "🇲🇽",
+        "description": "Chiles, lime, cilantro and smoke — build salsas, warm tortillas, and assemble tacos like a street-food pro.",
+        "tagline": "Smoky, bright, and bold — la cocina mexicana awaits.",
+        "units": [
+            {
+                "title": "Foundations of Fiesta",
+                "description": "From dried chiles to charred salsa and perfect taco assembly — the building blocks of everyday Mexican cooking.",
+                "lessons": [
+                    {
+                        "title": "The Mexican Pantry",
+                        "type": "quiz",
+                        "xp": 20,
+                        "steps": [
+                            {"type": "mcq", "prompt": "A chipotle is actually a…",
+                             "options": ["Fresh red chilli", "Smoked and dried jalapeño", "Type of salsa", "Corn garnish"],
+                             "answer": "Smoked and dried jalapeño",
+                             "why": "Chipotles are jalapeños that are smoked until deep red and leathery — they bring smoky, lingering heat to moles and marinades.",
+                             "tip": "Soak canned chipotles in adobo for 10 minutes and blend for a quick smoky salsa."},
+                            {"type": "mcq", "prompt": "What is a salsa verde made from?",
+                             "options": ["Green tomatoes", "Tomatillos", "Jalapeños only", "Avocado"],
+                             "answer": "Tomatillos",
+                             "why": "Tomatillos are small, papery-husked fruits that are tart and citrusy — the base of classic green salsa.",
+                             "tip": "Char the tomatillos under the broiler first for a deeper, roasted flavour."},
+                            {"type": "match", "prompt": "Match each Mexican staple to its character.",
+                             "options": [
+                                 {"left": "Chipotle", "right": "Smoky, slow heat"},
+                                 {"left": "Tomatillo", "right": "Tart and citrusy"},
+                                 {"left": "Cotija cheese", "right": "Salty, crumbly finish"},
+                                 {"left": "Masa", "right": "Nixtamalized corn dough"},
+                             ],
+                             "why": "These four ingredients appear across tacos, salsas and tamales — knowing them unlocks the cuisine.",
+                             "tip": "Masa harina (not regular cornmeal) is what makes real tortillas."},
+                            {"type": "mcq", "prompt": "What gives a taco its fresh, bright finish?",
+                             "options": ["A squeeze of lime and raw onion", "More cheese", "Sugar", "Vinegar"],
+                             "answer": "A squeeze of lime and raw onion",
+                             "why": "Acid and crunch cut through rich fillings — lime juice and thin-sliced white onion are the classic finish.",
+                             "tip": "Soak sliced onion in cold water for 10 minutes to mellow its bite."},
+                            {"type": "mcq", "prompt": "Which spice is warm, earthy and essential in taco seasoning?",
+                             "options": ["Cinnamon", "Cumin", "Cloves", "Nutmeg"],
+                             "answer": "Cumin",
+                             "why": "Toasted cumin gives taco meat its signature warm, savoury aroma.",
+                             "tip": "Toast whole cumin seeds and grind them fresh for the biggest flavour boost."},
+                        ],
+                    },
+                    {
+                        "title": "Building a Salsa Base",
+                        "type": "cooking",
+                        "xp": 40,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Gather 4 ripe tomatoes, ½ white onion, 2 garlic cloves, 1 serrano chilli, a handful of coriander, 1 tbsp lime juice and salt. For heat, leave the chilli seeds in; remove them for mild.",
+                             "why": "A great salsa is about balance: roasted sweetness, acid, heat and salt.",
+                             "tip": "Dry-toast dried chiles in a pan for 60 seconds before soaking for deep complexity."},
+                            {"type": "cook_timer", "seconds": 480,
+                             "prompt": "Char the tomatoes, onion halves and garlic under a hot broiler (or directly over a gas flame), turning, until blistered and blackened in spots.",
+                             "why": "Charring caramelises the sugars and adds the smoky backbone of a good salsa.",
+                             "tip": "Don't fear black spots — that char is flavour, not burnt food."},
+                            {"type": "cook_timer", "seconds": 90,
+                             "prompt": "Toast the dried chile (if using) in a dry pan for 60–90 seconds until fragrant, then soak in hot water for 10 minutes and drain.",
+                             "why": "Toasting awakens the chilli's oils; soaking softens it for smooth blending.",
+                             "tip": "If it smokes aggressively, it's burning — pull it off the heat sooner next time."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Add charred vegetables, chilli, coriander, lime juice and a good pinch of salt to a blender. Pulse in short bursts until chunky-smooth.",
+                             "why": "Pulsing keeps texture — a fully liquified salsa loses its rustic character.",
+                             "tip": "Blend while the vegetables are still warm — it emulsifies better."},
+                            {"type": "cook_instruction",
+                             "prompt": "Taste and adjust: more salt if flat, more lime if dull, more chilli if timid. Rest 10 minutes before serving so the flavours marry. Your salsa base is ready!",
+                             "why": "Salsa tastes better after it sits — salt needs time to dissolve and bloom.",
+                             "tip": "Salsa keeps 5 days refrigerated and actually improves on day two."},
+                        ],
+                    },
+                    {
+                        "title": "The Perfect Taco Assembly",
+                        "type": "cooking",
+                        "xp": 45,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Warm your filling: leftover carnitas, grilled chicken or spiced beans, kept hot in a pan. Warm a stack of small corn tortillas — dry toast or lightly oiled.",
+                             "why": "Every taco component should be warm; cold fillings in warm tortillas taste flat.",
+                             "tip": "Corn tortillas crack when cold — warm them until pliable before filling."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Toast tortillas in a dry skillet for 30–60 seconds per side, then wrap in a clean towel to keep them soft and steamy.",
+                             "why": "The towel traps steam, keeping tortillas flexible so they don't split.",
+                             "tip": "Double-layer two tortillas for saucy fillings — instant reinforcement."},
+                            {"type": "cook_instruction",
+                             "prompt": "Build in layers: filling first, then salsa, then a pinch of raw onion and coriander. Sauce goes on top so it seasons every bite.",
+                             "why": "Layering order controls moisture — filling on the bottom keeps the tortilla from getting soggy.",
+                             "tip": "Don't overfill! A taco should close enough to hold together in one hand."},
+                            {"type": "cook_instruction",
+                             "prompt": "Finish with a squeeze of lime, a crumble of cotija cheese, and a few slices of radish for crunch. Eat immediately while the tortilla is warm.",
+                             "why": "Acid, salt and crunch at the end make every taco sing.",
+                             "tip": "Serve with lime wedges on the side — everyone wants an extra squeeze."},
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    # ───────────────────────── Japan 🇯🇵 ─────────────────────────
+    {
+        "name": "Japan",
+        "flag": "🇯🇵",
+        "description": "Precision meets umami — dashi, miso, perfectly steamed rice and the elegant restraint of the Japanese kitchen.",
+        "tagline": "Precision meets umami — cook with quiet confidence.",
+        "units": [
+            {
+                "title": "Japanese Kitchen Basics",
+                "description": "Master the five pantry staples, cook flawless steamed rice, and whisk a soothing bowl of miso soup.",
+                "lessons": [
+                    {
+                        "title": "Five Japanese Pantry Staples",
+                        "type": "quiz",
+                        "xp": 20,
+                        "steps": [
+                            {"type": "mcq", "prompt": "Dashi is a stock made from…",
+                             "options": ["Chicken bones", "Kombu and bonito flakes", "Pork and ginger", "Vegetables only"],
+                             "answer": "Kombu and bonito flakes",
+                             "why": "Kombu (dried kelp) brings glutamates and bonito flakes bring inosinates — together they create umami synergy, the fifth taste.",
+                             "tip": "Never boil kombu — steep it in just-simmering water, or the stock turns slimy and bitter."},
+                            {"type": "mcq", "prompt": "What is mirin?",
+                             "options": ["A rice vinegar", "A sweet rice wine", "A soy bean paste", "A chilli paste"],
+                             "answer": "A sweet rice wine",
+                             "why": "Mirin adds gentle sweetness and glossy shine to sauces — a cornerstone of teriyaki and simmered dishes.",
+                             "tip": "A splash of mirin balances saltiness in any soy-based sauce."},
+                            {"type": "match", "prompt": "Match each Japanese staple to its role.",
+                             "options": [
+                                 {"left": "Soy sauce", "right": "Salty umami seasoning"},
+                                 {"left": "Miso", "right": "Fermented savoury paste"},
+                                 {"left": "Sesame oil", "right": "Nutty finishing aroma"},
+                                 {"left": "Rice vinegar", "right": "Clean, soft acidity"},
+                             ],
+                             "why": "These four flavours — salt, ferment, nuttiness, acid — season almost every Japanese dish.",
+                             "tip": "Add sesame oil at the END of cooking; heating it too long kills its aroma."},
+                            {"type": "mcq", "prompt": "Which rice is the right choice for sushi and onigiri?",
+                             "options": ["Long-grain basmati", "Short-grain japonica", "Wild rice", "Brown basmati"],
+                             "answer": "Short-grain japonica",
+                             "why": "Short-grain rice is starchy and sticky enough to hold together when shaped — exactly what sushi needs.",
+                             "tip": "Rinse until the water runs clear to remove surface starch and prevent gumminess."},
+                            {"type": "mcq", "prompt": "Why add wasabi to raw fish?",
+                             "options": ["For colour", "Its sharp heat clears the sinuses and cuts fishiness", "To preserve it", "It's required by law"],
+                             "answer": "Its sharp heat clears the sinuses and cuts fishiness",
+                             "why": "Wasabi's volatile heat is antimicrobial and lifts the richness of fatty fish.",
+                             "tip": "Real grated wasabi is milder and sweeter than the green paste from a tube."},
+                        ],
+                    },
+                    {
+                        "title": "Perfect Steamed Rice",
+                        "type": "cooking",
+                        "xp": 40,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Measure 1 cup short-grain rice. Rinse in a bowl of cold water, swishing gently, then drain. Repeat 3–4 times until the water runs almost clear.",
+                             "why": "Rinsing removes excess surface starch — the difference between fluffy and gluey rice.",
+                             "tip": "Swish, don't scrub — aggressively crushing grains makes the water cloudy and the rice mushy."},
+                            {"type": "cook_timer", "seconds": 90,
+                             "prompt": "Drain the rinsed rice in a fine sieve and let it stand for 15–30 minutes so the grains absorb residual moisture evenly.",
+                             "why": "A short rest equalises hydration so every grain cooks at the same rate.",
+                             "tip": "Even 10 minutes of resting improves the texture noticeably."},
+                            {"type": "cook_timer", "seconds": 720,
+                             "prompt": "Combine rice with 1¼ cups water in a pot. Bring to a boil, skim any foam, cover tightly, reduce to the lowest heat, and cook 12 minutes without lifting the lid.",
+                             "why": "Low, covered heat steams each grain perfectly without scorching the bottom.",
+                             "tip": "Lifting the lid releases steam — trust the timer and keep it closed."},
+                            {"type": "cook_timer", "seconds": 600,
+                             "prompt": "Turn off the heat and let the pot stand, still covered, for 10 minutes. The residual steam finishes the cooking.",
+                             "why": "Resting lets moisture redistribute from the bottom to the top of the pot.",
+                             "tip": "Resting is not optional — skipping it gives you wet, uneven rice."},
+                            {"type": "cook_instruction",
+                             "prompt": "Fluff with a rice paddle using a cutting-and-folding motion (don't stir or mash), and serve. Glossy, separate, perfect grains!",
+                             "why": "A folding motion separates grains without releasing more starch.",
+                             "tip": "Dip the paddle in water first so the rice doesn't stick to it."},
+                        ],
+                    },
+                    {
+                        "title": "Simple Miso Soup",
+                        "type": "cooking",
+                        "xp": 45,
+                        "steps": [
+                            {"type": "cook_timer", "seconds": 120,
+                             "prompt": "Soak a 4-inch piece of kombu in 3 cups cold water for 10 minutes, then heat gently until just before boiling — tiny bubbles should form along the edges.",
+                             "why": "Gentle heat extracts kombu's umami without bitterness or slime.",
+                             "tip": "Pull the kombu out right before the boil; boiling it makes the dashi cloudy."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Add a small handful of bonito flakes, simmer 60 seconds, then remove from heat and strain. You have instant dashi.",
+                             "why": "Bonito steeped too long turns fishy — 60 seconds is the sweet spot.",
+                             "tip": "Save the strained bonito flakes for furikake — nothing goes to waste."},
+                            {"type": "cook_instruction",
+                             "prompt": "Ladle hot (NOT boiling) dashi into a bowl. Whisk in 2 tbsp white miso until fully dissolved — never boil miso, or it loses its aroma and probiotics.",
+                             "why": "Boiling destroys miso's delicate fermented flavour and health benefits.",
+                             "tip": "Dissolve miso in a ladle of warm dashi first, then stir it back in — no clumps."},
+                            {"type": "cook_timer", "seconds": 90,
+                             "prompt": "Add cubed silhouettes of soft tofu and a few wakame fronds. Warm through for 60–90 seconds without boiling, then scatter sliced spring onion on top.",
+                             "why": "Tofu just needs heating through; boiling breaks it apart.",
+                             "tip": "Add spring onion off the heat to keep it bright green and crisp."},
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    # ───────────────────────── Thailand 🇹🇭 ─────────────────────────
+    {
+        "name": "Thailand",
+        "flag": "🇹🇭",
+        "description": "The art of balance — sweet, sour, salty and spicy in every bite, from pounded curry pastes to screaming-hot wok stir-fries.",
+        "tagline": "Balance four flavours — cook with fire and lime.",
+        "units": [
+            {
+                "title": "Thai Flavor Foundations",
+                "description": "Understand the four-flavour balance, pound a fresh red curry paste, and master wok-hei stir-frying.",
+                "lessons": [
+                    {
+                        "title": "Sweet, Sour, Salty, Spicy",
+                        "type": "quiz",
+                        "xp": 20,
+                        "steps": [
+                            {"type": "mcq", "prompt": "The four flavours Thai cooking balances are…",
+                             "options": ["Sweet, sour, salty, spicy", "Sweet, bitter, salty, smoky", "Sour, bitter, fatty, sweet", "Spicy, salty, fatty, bitter"],
+                             "answer": "Sweet, sour, salty, spicy",
+                             "why": "Every Thai dish should negotiate these four poles — a curry that's only hot and salty is incomplete.",
+                             "tip": "Taste as you go and adjust one axis at a time — balance is built, not dumped in."},
+                            {"type": "mcq", "prompt": "What does palm sugar contribute?",
+                             "options": ["Harsh sweetness", "Mellow, caramel-like sweetness", "Nothing but colour", "Saltiness"],
+                             "answer": "Mellow, caramel-like sweetness",
+                             "why": "Palm sugar is less sharp than white sugar and rounds out chilli heat and lime acidity.",
+                             "tip": "If a curry tastes 'sharp', a pinch of palm sugar often fixes it instantly."},
+                            {"type": "mcq", "prompt": "What is fish sauce?",
+                             "options": ["A chilli paste", "Fermented salted fish liquid — pure savoury depth", "A coconut drink", "Vinegar with herbs"],
+                             "answer": "Fermented salted fish liquid — pure savoury depth",
+                             "why": "Fish sauce is the salt of Southeast Asia — it adds umami that plain salt can't reach.",
+                             "tip": "Good fish sauce smells pungent but tastes clean and savoury, not fishy."},
+                            {"type": "match", "prompt": "Match each ingredient to the flavour axis it drives.",
+                             "options": [
+                                 {"left": "Lime juice", "right": "Sour"},
+                                 {"left": "Bird's eye chilli", "right": "Spicy"},
+                                 {"left": "Fish sauce", "right": "Salty"},
+                                 {"left": "Palm sugar", "right": "Sweet"},
+                             ],
+                             "why": "These four ingredients are the control knobs of Thai cooking.",
+                             "tip": "Keep all four within arm's reach while cooking — you'll adjust constantly."},
+                            {"type": "mcq", "prompt": "What's the difference between galangal and ginger?",
+                             "options": ["They're identical", "Galangal is piney and peppery; ginger is warm and citrusy", "Ginger is spicier always", "Galangal is a type of chilli"],
+                             "answer": "Galangal is piney and peppery; ginger is warm and citrusy",
+                             "why": "They look similar but taste different — galangal is essential in tom yum and Thai curries.",
+                             "tip": "Galangal is woody — slice it thin; it's not meant to be eaten, just steeped."},
+                        ],
+                    },
+                    {
+                        "title": "Thai Red Curry Paste",
+                        "type": "cooking",
+                        "xp": 45,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Gather 10–12 dried red chillies (soaked), 4 shallots, 3 garlic cloves, 1 stalk lemongrass (tender part), 1 tsp coriander seeds, ½ tsp cumin, 1 tsp shrimp paste, and a pinch of salt.",
+                             "why": "Fresh-pounded paste beats jarred every time — the aromatics stay vibrant.",
+                             "tip": "Soak dried chillies in hot water for 15 minutes so they blend smoothly."},
+                            {"type": "cook_timer", "seconds": 120,
+                             "prompt": "Toast coriander seeds and cumin in a dry pan until fragrant, then grind to a powder with a mortar or spice grinder.",
+                             "why": "Toasting drives off moisture and concentrates the spices' essential oils.",
+                             "tip": "Toast in small batches — spices burn in seconds if the pan is crowded."},
+                            {"type": "cook_timer", "seconds": 180,
+                             "prompt": "Pound shallots, garlic and lemongrass in a mortar until broken down, then add chillies and pound to a rough paste. Add ground spices and shrimp paste; pound until fragrant and cohesive.",
+                             "why": "Pounding ruptures cell walls and releases oils that a blender merely chops.",
+                             "tip": "Add hard ingredients first, soft ones later — a mortar rewards patience."},
+                            {"type": "cook_timer", "seconds": 120,
+                             "prompt": "Scoop the paste into a pan with a splash of coconut cream. Fry over medium heat, stirring, until the oil separates and the paste smells deeply fragrant.",
+                             "why": "Frying in coconut cream 'cracks' the paste — the signature first step of Thai curries.",
+                             "tip": "If it sticks or scorches, add another spoon of coconut cream, not water."},
+                        ],
+                    },
+                    {
+                        "title": "Stir-Frying with Wok Hei",
+                        "type": "cooking",
+                        "xp": 50,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Prep everything first: slice protein into even pieces, chop vegetables, mix the sauce (soy, oyster sauce, a pinch of sugar, splash of water + cornstarch). Stir-frying waits for no one — mise en place is survival.",
+                             "why": "Wok cooking takes minutes; searching for ingredients mid-stir burns the dish.",
+                             "tip": "Marinate protein with a little cornstarch and oil — it velvets the meat and keeps it tender."},
+                            {"type": "cook_timer", "seconds": 90,
+                             "prompt": "Set your wok over the highest heat and let it get properly smoking hot — a drop of water should evaporate on contact.",
+                             "why": "Screaming heat sears instead of steams, creating 'wok hei' — the breath of the wok.",
+                             "tip": "A wet wok steams the food; dry it thoroughly before adding oil."},
+                            {"type": "cook_timer", "seconds": 120,
+                             "prompt": "Add oil, swirl, then add the protein in one layer. Leave it 30 seconds to sear, then toss until just cooked. Remove and set aside.",
+                             "why": "Crowding the pan lowers the temperature and boils the meat grey.",
+                             "tip": "Cook protein in batches — crowding is the number-one wok mistake."},
+                            {"type": "cook_timer", "seconds": 180,
+                             "prompt": "Add a little more oil, stir-fry hardy vegetables 1 minute, return the protein, pour in the sauce, and toss until glossy and bubbling.",
+                             "why": "The sauce thickens in seconds at wok heat and glazes everything evenly.",
+                             "tip": "Push everything to the sides and sauce in the centre — the hottest spot."},
+                            {"type": "cook_instruction",
+                             "prompt": "Kill the heat, finish with a drizzle of sesame oil and torn herbs, and serve immediately over jasmine rice. Wok hei waits for no one!",
+                             "why": "Sesame oil off the heat keeps its aroma; stir-fries decline by the minute.",
+                             "tip": "Plate on warm dishes — cold plates chill a stir-fry instantly."},
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    # ───────────────────────── France 🇫🇷 ─────────────────────────
+    {
+        "name": "France",
+        "flag": "🇫🇷",
+        "description": "Technique is everything — the five mother sauces, a golden roux, and the famously delicate French omelette.",
+        "tagline": "Technique is everything — master the classics.",
+        "units": [
+            {
+                "title": "French Foundations",
+                "description": "Learn the mother sauces, build a flawless roux, and roll a custardy French omelette.",
+                "lessons": [
+                    {
+                        "title": "The Mother Sauces",
+                        "type": "quiz",
+                        "xp": 25,
+                        "steps": [
+                            {"type": "mcq", "prompt": "How many classical French mother sauces are there?",
+                             "options": ["Three", "Five", "Seven", "Four"],
+                             "answer": "Five",
+                             "why": "Escoffier codified five mother sauces: béchamel, velouté, espagnole, hollandaise and tomato — nearly all French sauces derive from them.",
+                             "tip": "Master the mother sauces and you can improvise dozens of derivatives."},
+                            {"type": "mcq", "prompt": "What is the base of béchamel?",
+                             "options": ["Stock and cream", "Milk thickened with a white roux", "Tomatoes and onions", "Egg yolks and butter"],
+                             "answer": "Milk thickened with a white roux",
+                             "why": "Béchamel is the simplest mother sauce: butter, flour, milk — the foundation of gratins and lasagne layers.",
+                             "tip": "Warm the milk before adding it to the roux to prevent lumps."},
+                            {"type": "match", "prompt": "Match each mother sauce to its defining ingredient.",
+                             "options": [
+                                 {"left": "Béchamel", "right": "Milk"},
+                                 {"left": "Velouté", "right": "White stock"},
+                                 {"left": "Hollandaise", "right": "Egg yolk & butter"},
+                                 {"left": "Espagnole", "right": "Brown stock & mirepoix"},
+                             ],
+                             "why": "One core ingredient defines each sauce — identify it and the rest follows.",
+                             "tip": "Hollandaise is the only emulsion — keep it warm, never hot, or it splits."},
+                            {"type": "mcq", "prompt": "What is the classic ratio for a roux?",
+                             "options": ["2 parts flour to 1 part butter", "Equal parts butter and flour", "1 part flour to 3 parts butter", "It varies by sauce"],
+                             "answer": "Equal parts butter and flour",
+                             "why": "Equal weights of butter and flour give a reliable thickening power for any sauce.",
+                             "tip": "Cook the roux 1–2 minutes before adding liquid to remove the raw flour taste."},
+                            {"type": "mcq", "prompt": "Why must hollandaise never boil?",
+                             "options": ["It burns", "The eggs scramble and the butter separates", "It loses colour", "It's just a myth"],
+                             "answer": "The eggs scramble and the butter separates",
+                             "why": "Hollandaise is a delicate emulsion of egg yolk and butter — high heat breaks it instantly.",
+                             "tip": "If it starts looking grainy, whisk in a teaspoon of cold water to rescue it."},
+                        ],
+                    },
+                    {
+                        "title": "Making a Classic Roux",
+                        "type": "cooking",
+                        "xp": 40,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Gather 50g butter (cubed) and 50g plain flour — equal parts by weight. Have a whisk and a wooden spoon ready.",
+                             "why": "A roux is the thickening engine behind béchamel, velouté and gravies.",
+                             "tip": "Room-temperature butter melts evenly and won't spatter."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Melt the butter in a saucepan over medium heat without letting it brown.",
+                             "why": "For a white roux, the butter must stay golden — brown butter changes the flavour.",
+                             "tip": "Pan off the heat for a few seconds if it starts foaming too fast."},
+                            {"type": "cook_timer", "seconds": 120,
+                             "prompt": "Add the flour all at once and whisk constantly for 1–2 minutes until the mixture bubbles smoothly and smells biscuity, not raw.",
+                             "why": "Cooking out the raw flour taste is what separates a good roux from a pasty one.",
+                             "tip": "Keep whisking — roux sticks and scorches in seconds."},
+                            {"type": "cook_instruction",
+                             "prompt": "Your white roux is ready. Whisk in warm liquid a little at a time off the heat to avoid lumps, return to the stove, and simmer until thickened. For blond or brown roux, cook longer.",
+                             "why": "Adding liquid off the heat gives you time to whisk out every lump.",
+                             "tip": "A roux thickens about 2× its volume — don't over-thin your sauce."},
+                        ],
+                    },
+                    {
+                        "title": "The French Omelette",
+                        "type": "cooking",
+                        "xp": 55,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Crack 3 eggs into a bowl, add a pinch of fine salt, and beat briskly with a fork until completely uniform — no streaks of white.",
+                             "why": "Evenly beaten eggs cook evenly; streaks leave patches of bland white.",
+                             "tip": "Strain the eggs through a sieve for an ultra-smooth, restaurant-grade texture."},
+                            {"type": "cook_timer", "seconds": 45,
+                             "prompt": "Beat the eggs for a full 30–45 seconds until the mixture is one consistent yellow with slight froth.",
+                             "why": "Incorporating air gives the omelette its tender, custardy interior.",
+                             "tip": "A splash of water (not milk) creates steam for a softer set."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Melt a knob of butter in a non-stick pan over medium heat until it foams but does not brown.",
+                             "why": "Foaming butter means the water is cooking off and the fat is ready — brown butter tastes wrong here.",
+                             "tip": "Swirl to coat the entire pan — dry spots = stuck eggs."},
+                            {"type": "cook_timer", "seconds": 90,
+                             "prompt": "Pour in the eggs and stir constantly with a spatula, shaking the pan, until the eggs are mostly set but still glossy and slightly wet on top.",
+                             "why": "Constant stirring creates tiny curds — the hallmark of a French omelette.",
+                             "tip": "Pull the pan off the heat the moment it still looks underdone; residual heat finishes it."},
+                            {"type": "cook_instruction",
+                             "prompt": "Fold into a neat log using the pan's edge, roll seam-side down onto the plate, and serve immediately — pale gold outside, soft and custardy inside. Bravo!",
+                             "why": "A classic French omelette should be rolled, not folded like a taco.",
+                             "tip": "No colour = no problem; browning means the heat was too high."},
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    # ───────────────────────── China 🇨🇳 ─────────────────────────
+    {
+        "name": "China",
+        "flag": "🇨🇳",
+        "description": "Wok, steam, and balance — from glossy soy seasonings to smoky fried rice and blistered greens.",
+        "tagline": "Wok, steam, and balance — unleash the flame.",
+        "units": [
+            {
+                "title": "Chinese Kitchen Foundations",
+                "description": "Decode the soy-based pantry, cook egg fried rice with proper wok hei, and stir-fry greens like a pro.",
+                "lessons": [
+                    {
+                        "title": "The Chinese Pantry",
+                        "type": "quiz",
+                        "xp": 20,
+                        "steps": [
+                            {"type": "mcq", "prompt": "What's the difference between light and dark soy sauce?",
+                             "options": ["Light is saltier for seasoning; dark is thicker and deeper for colour", "They're the same", "Dark is spicier", "Light is sweet"],
+                             "answer": "Light is saltier for seasoning; dark is thicker and deeper for colour",
+                             "why": "Light soy seasons; dark soy colours and adds gentle sweetness — together they give fried rice its signature look.",
+                             "tip": "Add dark soy in small splashes — a little goes a long way toward mahogany colour."},
+                            {"type": "mcq", "prompt": "What is Shaoxing wine?",
+                             "options": ["A grape wine", "A Chinese rice wine for cooking", "A plum liqueur", "A vinegar"],
+                             "answer": "A Chinese rice wine for cooking",
+                             "why": "Shaoxing wine deglazes, tenderises and adds a nutty depth that's unmistakable in Chinese cooking.",
+                             "tip": "No Shaoxing? Dry sherry is the closest substitute."},
+                            {"type": "match", "prompt": "Match each Chinese staple to its job.",
+                             "options": [
+                                 {"left": "Light soy", "right": "Salty seasoning"},
+                                 {"left": "Dark soy", "right": "Colour & richness"},
+                                 {"left": "Sesame oil", "right": "Nutty aroma finish"},
+                                 {"left": "Oyster sauce", "right": "Savoury-sweet glaze"},
+                             ],
+                             "why": "Soy (two kinds), sesame and oyster sauce are the four pillars of the Chinese sauce shelf.",
+                             "tip": "Oyster sauce caramelises fast — add it late in the stir-fry."},
+                            {"type": "mcq", "prompt": "What does a cornstarch slurry do?",
+                             "options": ["Thickens sauces to a glossy sheen", "Tenderises meat", "Adds salt", "Cools the wok"],
+                             "answer": "Thickens sauces to a glossy sheen",
+                             "why": "Stirred into simmering sauce, cornstarch turns thin seasoning into a glaze that clings to every piece.",
+                             "tip": "Mix the slurry right before using — cornstarch settles."},
+                            {"type": "mcq", "prompt": "What's in Chinese five-spice powder?",
+                             "options": ["Chilli, garlic, ginger, onion, pepper", "Star anise, cloves, cinnamon, Sichuan pepper, fennel", "Cumin, mustard, fenugreek, coriander, chilli", "Salt, sugar, pepper, garlic, ginger"],
+                             "answer": "Star anise, cloves, cinnamon, Sichuan pepper, fennel",
+                             "why": "The classic five-spice balances warm-sweet and numbing-peppery — it defines braised master stock.",
+                             "tip": "A pinch in marinades or even roasted nuts adds instant depth."},
+                        ],
+                    },
+                    {
+                        "title": "Perfect Egg Fried Rice",
+                        "type": "cooking",
+                        "xp": 45,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Use 2 cups of COLD day-old cooked rice, broken up with your fingers. Scramble 2 eggs. Prep 2 sliced spring onions and mix 1 tbsp light soy + ½ tsp dark soy.",
+                             "why": "Cold, dry rice fries into separate grains; fresh hot rice turns to porridge.",
+                             "tip": "No leftover rice? Spread fresh rice on a tray in the fridge for an hour."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Heat oil in a wok until shimmering. Pour in the beaten eggs and scramble fast into soft curds, then push them to one side.",
+                             "why": "Egg first gives you fluffy golden pieces instead of a coating of mush.",
+                             "tip": "Take the egg out while it's still slightly underdone — it finishes later."},
+                            {"type": "cook_timer", "seconds": 180,
+                             "prompt": "Add the cold rice and press it flat against the wok for 30 seconds to toast, then toss and break up clumps. Keep it moving over high heat.",
+                             "why": "Toasting creates slightly crisped grains — the texture that separates great fried rice.",
+                             "tip": "Press, then toss, repeat — that rhythm gives even 'wok hei' char."},
+                            {"type": "cook_timer", "seconds": 60,
+                             "prompt": "Pour the soy mixture around the hot edge of the wok (it sizzles and steams), toss everything together, then fold in the scrambled egg.",
+                             "why": "Soy hitting the hot metal caramelises instead of just wetting the rice.",
+                             "tip": "Season around the wok's rim, not onto a pile — better distribution."},
+                            {"type": "cook_instruction",
+                             "prompt": "Kill the heat, toss in the spring onions and a tiny drizzle of sesame oil, and serve. Every grain separate, golden, and gloriously savoury!",
+                             "why": "Spring onions added off the heat stay crisp and bright.",
+                             "tip": "Fried rice waits for no one — serve within a minute of finishing."},
+                        ],
+                    },
+                    {
+                        "title": "Stir-Fried Greens with Garlic",
+                        "type": "cooking",
+                        "xp": 40,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Wash 300g leafy greens (choy sum, bok choy or spinach) and dry them thoroughly — wet greens steam instead of frying.",
+                             "why": "Water is the enemy of wok hei; dry leaves sear and stay vivid green.",
+                             "tip": "A salad spinner is your best friend for stir-fry greens."},
+                            {"type": "cook_timer", "seconds": 45,
+                             "prompt": "Heat 1 tbsp oil in a wok over high heat. Add 3 sliced garlic cloves and stir-fry 30–45 seconds until fragrant but not brown.",
+                             "why": "Garlic perfumes the oil, seasoning every leaf that follows.",
+                             "tip": "Garlic browns fast at wok heat — have the greens ready to dump in."},
+                            {"type": "cook_timer", "seconds": 120,
+                             "prompt": "Add the greens in batches, tossing constantly. They'll collapse dramatically — keep them moving over the highest heat.",
+                             "why": "High heat sets the colour and keeps greens from turning olive and soggy.",
+                             "tip": "Add stems before leaves if using mixed cuts."},
+                            {"type": "cook_instruction",
+                             "prompt": "Splash in 1 tbsp water, cover for 30 seconds to steam through, then uncover and season with a pinch of salt and a dash of oyster sauce. Plate at once.",
+                             "why": "The steam finishes stems without overcooking the leaves.",
+                             "tip": "Serve immediately — greens weep and shrink as they sit."},
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    # ───────────────────────── Morocco 🇲🇦 ─────────────────────────
+    {
+        "name": "Morocco",
+        "flag": "🇲🇦",
+        "description": "Warm spice and slow stews — ras el hanout, sweet-savoury tagines, and fluffy steamed couscous.",
+        "tagline": "Warm spice and slow stews — travel by tagine.",
+        "units": [
+            {
+                "title": "Moroccan Flavors",
+                "description": "Explore the legendary spice blend, build a layered tagine base, and steam couscous to fluffy perfection.",
+                "lessons": [
+                    {
+                        "title": "Ras el Hanout & Spice Rituals",
+                        "type": "quiz",
+                        "xp": 25,
+                        "steps": [
+                            {"type": "mcq", "prompt": "What does 'ras el hanout' mean?",
+                             "options": ["Hot sauce", "\"Head of the shop\" — the merchant's best blend", "Dried fruit", "A type of pot"],
+                             "answer": "\"Head of the shop\" — the merchant's best blend",
+                             "why": "It's the spice seller's finest mix — often 12+ spices including cardamom, cinnamon, pepper and dried rose.",
+                             "tip": "Buy from a shop that grinds fresh; pre-jarred blends fade within months."},
+                            {"type": "mcq", "prompt": "Which classic pairing defines many tagines?",
+                             "options": ["Meat + dried fruit + warm spices", "Cheese + tomato + basil", "Fish + citrus + dill", "Rice + soy + ginger"],
+                             "answer": "Meat + dried fruit + warm spices",
+                             "why": "The sweet-savoury contrast of lamb with apricots or prunes is the signature of Moroccan cooking.",
+                             "tip": "A spoon of honey at the end ties the fruit and meat together."},
+                            {"type": "mcq", "prompt": "What are preserved lemons?",
+                             "options": ["Lemons dried in the sun", "Lemons salt-cured until the rind turns soft and tangy", "A lemon variety", "Lemon vinegar"],
+                             "answer": "Lemons salt-cured until the rind turns soft and tangy",
+                             "why": "The rind becomes mellow and intensely savoury — the funky citrus backbone of chicken tagine.",
+                             "tip": "Use only the rind, finely chopped; the salty pulp is usually too much."},
+                            {"type": "match", "prompt": "Match each spice to its character.",
+                             "options": [
+                                 {"left": "Cinnamon", "right": "Warm & sweet"},
+                                 {"left": "Ginger", "right": "Piney heat"},
+                                 {"left": "Saffron", "right": "Floral gold"},
+                                 {"left": "Turmeric", "right": "Earthy colour"},
+                             ],
+                             "why": "These four spices build the warm, golden profile of most Moroccan dishes.",
+                             "tip": "Bloom saffron threads in a little warm water first — it doubles the colour and aroma."},
+                            {"type": "mcq", "prompt": "Why toast whole spices before grinding?",
+                             "options": ["To make them smaller", "To wake up their essential oils", "To sterilise them", "It makes no difference"],
+                             "answer": "To wake up their essential oils",
+                             "why": "Gentle toasting drives off moisture and intensifies aroma — the difference between flat and fragrant.",
+                             "tip": "Toast in a dry pan over medium heat and shake constantly until fragrant."},
+                        ],
+                    },
+                    {
+                        "title": "Building a Tagine Base",
+                        "type": "cooking",
+                        "xp": 45,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Season 600g lamb or chicken pieces with salt, pepper, 1 tsp ginger, ½ tsp cinnamon, ½ tsp turmeric and a pinch of saffron. Slice 2 onions and gather olives and preserved lemon.",
+                             "why": "Spice-rubbing the meat first means flavour penetrates during the long simmer.",
+                             "tip": "Marinate the spiced meat for 30 minutes if you have the patience."},
+                            {"type": "cook_timer", "seconds": 180,
+                             "prompt": "Brown the meat in oil in your tagine base or heavy pot over medium-high heat, turning to colour all sides.",
+                             "why": "Browning builds the savoury foundation the sauce will grow from.",
+                             "tip": "Don't crowd the pot — brown in batches for a proper sear."},
+                            {"type": "cook_timer", "seconds": 120,
+                             "prompt": "Add the sliced onions, remaining spices and a splash of water. Stir and cook 2 minutes until the onions soften and the spices turn fragrant.",
+                             "why": "Onions melt into the sauce and give it body and sweetness.",
+                             "tip": "A pinch of salt now helps the onions release their moisture."},
+                            {"type": "cook_timer", "seconds": 480,
+                             "prompt": "Add enough water to half-cover the meat, cover with the lid, and simmer gently 45–60 minutes until the meat is tender and the sauce reduced.",
+                             "why": "Slow, covered simmering is the tagine's whole philosophy — tender meat, concentrated sauce.",
+                             "tip": "Low heat is crucial; a hard boil toughens the meat."},
+                            {"type": "cook_instruction",
+                             "prompt": "Stir in a handful of olives and chopped preserved lemon rind, simmer 5 minutes uncovered, and finish with a drizzle of oil. Serve with couscous!",
+                             "why": "The salty olives and tangy lemon rind cut through the rich, spiced sauce.",
+                             "tip": "Taste before salting — olives and preserved lemon bring plenty of salt."},
+                        ],
+                    },
+                    {
+                        "title": "Fluffy Couscous",
+                        "type": "cooking",
+                        "xp": 40,
+                        "steps": [
+                            {"type": "cook_instruction",
+                             "prompt": "Measure 1 cup medium couscous and 1 cup water or light stock, plus a pinch of salt and 1 tbsp butter or olive oil.",
+                             "why": "The golden ratio is 1:1 by volume — steam does the cooking, not boiling.",
+                             "tip": "Instant couscous needs zero simmering — only steeping in hot liquid."},
+                            {"type": "cook_timer", "seconds": 120,
+                             "prompt": "Bring the water or stock with salt and butter to a rolling boil in a small pot.",
+                             "why": "The liquid must be fully boiling so it absorbs the moment it hits the grains.",
+                             "tip": "Use stock instead of water for extra savoury depth."},
+                            {"type": "cook_timer", "seconds": 300,
+                             "prompt": "Remove from heat, tip in the couscous, stir once, cover tightly, and let it steam undisturbed for 5 minutes.",
+                             "why": "Trapped steam swells each grain evenly — stirring or peeking lets the steam escape.",
+                             "tip": "Put a clean towel under the lid for an even tighter seal."},
+                            {"type": "cook_instruction",
+                             "prompt": "Fluff with a fork, separating the grains, and fold in a little butter. It should be light, loose and cloud-like. Serve under your tagine!",
+                             "why": "Fork-fluffing releases steam and keeps the grains separate.",
+                             "tip": "Fluff while hot — couscous clumps as it cools."},
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+]
+
+
+def _build_country(db, spec: dict) -> None:
+    country = Country(
+        name=spec["name"],
+        flag_emoji=spec["flag"],
+        description=spec["description"],
+        tagline=spec["tagline"],
+    )
+    db.add(country)
+    db.flush()
+
+    for u_idx, u in enumerate(spec["units"], start=1):
+        unit = Unit(
+            country_id=country.id,
+            order_index=u_idx,
+            title=u["title"],
+            description=u["description"],
+        )
+        db.add(unit)
+        db.flush()
+
+        for l_idx, l in enumerate(u["lessons"], start=1):
+            lesson = Lesson(
+                unit_id=unit.id,
+                order_index=l_idx,
+                title=l["title"],
+                xp_reward=l["xp"],
+                lesson_type=l["type"],
+            )
+            db.add(lesson)
+            db.flush()
+
+            for s_idx, s in enumerate(l["steps"], start=1):
+                db.add(
+                    Step(
+                        lesson_id=lesson.id,
+                        order_index=s_idx,
+                        step_type=s["type"],
+                        prompt_text=s["prompt"],
+                        options_json=_j(s["options"]) if "options" in s else None,
+                        correct_answer=s.get("answer"),
+                        explanation=s.get("why"),
+                        timer_seconds=s.get("seconds"),
+                        chef_tip=s.get("tip"),
+                    )
+                )
+
+
 def seed_database():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        # Idempotency: skip if countries already exist
-        if db.query(Country).count() > 0:
-            print("Database already seeded — skipping.")
-            return
-
-        # Ensure default user exists
         user = db.query(UserProgress).filter(UserProgress.id == 1).first()
         if not user:
-            user = UserProgress(id=1, xp=0, streak_days=1, hearts=5, completed_lesson_ids_json="[]")
+            user = UserProgress(
+                id=1, xp=0, streak_days=1, hearts=5, completed_lesson_ids_json="[]"
+            )
             db.add(user)
             db.flush()
 
-        # ---------------- Country 1: India ----------------
-        india = Country(
-            name="India",
-            flag_emoji="🇮🇳",
-            description="Master the bold, layered flavours of India — from whole spices and sizzling tadka to comforting dals and fragrant rice.",
-            tagline="Spice, sizzle, soul — cook India like a pro.",
-        )
-        db.add(india)
-        db.flush()
-
-        india_u1 = Unit(
-            country_id=india.id,
-            order_index=1,
-            title="The Masala Box & Aromatics",
-            description="Learn to wield whole and ground spices, master the sizzle of tadka, and build the ginger-garlic-onion base that powers almost every Indian dish.",
-        )
-        db.add(india_u1)
-        db.flush()
-
-        india_u2 = Unit(
-            country_id=india.id,
-            order_index=2,
-            title="Classic Foundations & Dishes",
-            description="Put your foundations to work: cook a comforting dal tadka and fluffy jeera rice — the heart of every Indian thali.",
-        )
-        db.add(india_u2)
-        db.flush()
-
-        # --- India Lesson 1: Whole vs. Ground Spices (quiz) ---
-        l = Lesson(unit_id=india_u1.id, order_index=1, title="Whole vs. Ground Spices", xp_reward=20, lesson_type="quiz")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="mcq",
-                 prompt_text="Which of these is a WHOLE spice (not ground)?",
-                 options_json=_j(["Turmeric powder", "Cumin seeds", "Garam masala powder", "Chilli powder"]),
-                 correct_answer="Cumin seeds",
-                 explanation="Whole spices like cumin seeds, mustard seeds and cardamom pods keep their volatile oils locked inside. Ground spices lose aroma quickly once powdered.",
-                 chef_tip="Toast whole spices in a dry pan for 30 seconds to wake up their oils before grinding."),
-            Step(lesson_id=l.id, order_index=2, step_type="mcq",
-                 prompt_text="When should you add ground spices like turmeric and chilli powder to a curry?",
-                 options_json=_j(["At the very end, off the heat", "Into hot oil/fat at the start of cooking", "Only after the dish is plated", "They can be added anytime — it doesn't matter"]),
-                 correct_answer="Into hot oil/fat at the start of cooking",
-                 explanation="Ground spices need fat and gentle heat to bloom and release flavour. Adding them late means they stay raw and dusty.",
-                 chef_tip="Bloom ground spices in oil for 20–30 seconds — never let them brown or they'll turn bitter."),
-            Step(lesson_id=l.id, order_index=3, step_type="match",
-                 prompt_text="Match each spice to its flavour profile.",
-                 options_json=_j([
-                     {"left": "Cumin seeds", "right": "Earthy, warm, smoky"},
-                     {"left": "Cardamom pods", "right": "Sweet, floral, aromatic"},
-                     {"left": "Turmeric", "right": "Earthy, slightly bitter, golden colour"},
-                     {"left": "Mustard seeds", "right": "Sharp, pungent, nutty"},
-                 ]),
-                 correct_answer="",
-                 explanation="Knowing flavour profiles helps you balance a dish — earthy cumin, sweet cardamom, golden turmeric, sharp mustard.",
-                 chef_tip="Smell each spice before cooking — your nose is the best guide."),
-            Step(lesson_id=l.id, order_index=4, step_type="mcq",
-                 prompt_text="Why do Indian cooks keep whole spices in a masala dabba (spice box)?",
-                 options_json=_j(["For decoration", "Because whole spices stay fresh and fragrant far longer than ground ones", "Because whole spices are cheaper to ship", "To impress guests"]),
-                 correct_answer="Because whole spices stay fresh and fragrant far longer than ground ones",
-                 explanation="Whole spices can last 6–12 months. Once ground, their essential oils oxidise within weeks. Grind fresh in small batches for maximum flavour.",
-                 chef_tip="Grind whole spices just before use with a mortar and pestle for the most fragrant garam masala."),
-            Step(lesson_id=l.id, order_index=5, step_type="mcq",
-                 prompt_text="Which spice gives dal and curries their signature golden-yellow colour?",
-                 options_json=_j(["Cumin", "Turmeric", "Coriander leaves", "Black pepper"]),
-                 correct_answer="Turmeric",
-                 explanation="Turmeric contains curcumin, which stains everything golden. A pinch colours a whole pot of dal beautifully.",
-                 chef_tip="Turmeric stains hands and boards — wear gloves or rinse quickly with warm water."),
-        ])
-
-        # --- India Lesson 2: The Art of Tadka (quiz) ---
-        l = Lesson(unit_id=india_u1.id, order_index=2, title="The Art of Tadka / Tempering", xp_reward=25, lesson_type="quiz")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="mcq",
-                 prompt_text="What is tadka (tempering)?",
-                 options_json=_j(["A type of flatbread", "Blooming whole spices in hot fat and pouring the sizzle over a dish", "A slow-cooked stew", "A dessert made with spices"]),
-                 correct_answer="Blooming whole spices in hot fat and pouring the sizzle over a dish",
-                 explanation="Tadka is the technique of heating ghee or oil, frying spices and aromatics until they sizzle, then pouring that fragrant fat over the finished dish.",
-                 chef_tip="Heat the fat until it shimmers but doesn't smoke — that's the perfect tadka temperature."),
-            Step(lesson_id=l.id, order_index=2, step_type="mcq",
-                 prompt_text="In what order should you add spices to hot oil for tadka?",
-                 options_json=_j(["Softest first, then hardest", "Hardest first (mustard, cumin), then softest (garlic, chilli, hing)", "All at once", "It doesn't matter"]),
-                 correct_answer="Hardest first (mustard, cumin), then softest (garlic, chilli, hing)",
-                 explanation="Hard whole spices need more time to crackle and release flavour. Delicate items like garlic and dried chillies go in last so they don't burn.",
-                 chef_tip="Add mustard seeds first and wait for them to pop — that pop tells you the oil is hot enough."),
-            Step(lesson_id=l.id, order_index=3, step_type="mcq",
-                 prompt_text="What does the popping of mustard seeds tell you?",
-                 options_json=_j(["The oil is too hot", "The oil is at the right temperature and the seeds are releasing flavour", "The seeds are burnt", "Nothing — it's just noise"]),
-                 correct_answer="The oil is at the right temperature and the seeds are releasing flavour",
-                 explanation="Mustard seeds pop when their moisture flashes to steam. That sound is your cue that the tadka is ready for the next spice.",
-                 chef_tip="Cover the pan loosely with a lid when mustard pops to stop splatter."),
-            Step(lesson_id=l.id, order_index=4, step_type="match",
-                 prompt_text="Match each tadka ingredient to its role.",
-                 options_json=_j([
-                     {"left": "Mustard seeds", "right": "Pop first, sharp bite"},
-                     {"left": "Cumin seeds", "right": "Earthy crackle"},
-                     {"left": "Dried red chilli", "right": "Smoky heat"},
-                     {"left": "Hing (asafoetida)", "right": "Garlicky, savoury depth"},
-                 ]),
-                 correct_answer="",
-                 explanation="Each tadka ingredient plays a distinct role — together they create the signature sizzle and aroma.",
-                 chef_tip="Hing is potent — a tiny pinch goes a long way."),
-            Step(lesson_id=l.id, order_index=5, step_type="mcq",
-                 prompt_text="When is tadka usually added to dal or vegetables?",
-                 options_json=_j(["At the start of cooking", "At the very end, poured over the finished dish", "Only in the middle", "Never — it's only for decoration"]),
-                 correct_answer="At the very end, poured over the finished dish",
-                 explanation="Tadka is a finishing flourish. The sizzling spiced fat is poured over the hot dish at the end so its aroma hits you the moment you lift the lid.",
-                 chef_tip="Pour tadka over the dish and immediately cover with a lid to trap the aroma."),
-        ])
-
-        # --- India Lesson 3: Ginger-Garlic-Onion Base (cooking) ---
-        l = Lesson(unit_id=india_u1.id, order_index=3, title="Building the Ginger-Garlic-Onion Base", xp_reward=40, lesson_type="cooking")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="cook_instruction",
-                 prompt_text="Prep your aromatics: Peel and finely chop 1 large onion. Mince 1 tbsp ginger and 1 tbsp garlic (or make a paste). Slice 1 green chilli. Gather 2 tbsp oil or ghee, 1 tsp cumin seeds, 1 tsp turmeric, 1 tsp coriander powder, ½ tsp chilli powder, ½ tsp garam masala, and salt to taste.",
-                 explanation="A good mise en place makes cooking calm and joyful.",
-                 chef_tip="Fresh ginger-garlic paste beats store-bought every time — pound it with a pinch of salt in a mortar."),
-            Step(lesson_id=l.id, order_index=2, step_type="cook_timer",
-                 prompt_text="Heat oil in a heavy pan on medium heat. Add cumin seeds and let them sizzle until fragrant.",
-                 timer_seconds=20,
-                 explanation="Cumin sizzling in oil is the first aroma of Indian cooking.",
-                 chef_tip="If cumin turns dark brown, the oil is too hot — reduce heat immediately."),
-            Step(lesson_id=l.id, order_index=3, step_type="cook_timer",
-                 prompt_text="Add chopped onion with a pinch of salt. Cook on medium heat, stirring often, until deep golden-brown and sweet. Don't rush this step; browning builds flavour.",
-                 timer_seconds=480,
-                 explanation="Slowly browned onions become sweet and form the backbone of the masala.",
-                 chef_tip="Salt draws out onion moisture and helps it caramelise faster and more evenly."),
-            Step(lesson_id=l.id, order_index=4, step_type="cook_timer",
-                 prompt_text="Add ginger-garlic paste and green chilli. Stir until the raw smell disappears and it smells fragrant.",
-                 timer_seconds=60,
-                 explanation="Cooking out the raw ginger-garlic smell is essential for depth.",
-                 chef_tip="If the paste sticks, splash in a tablespoon of water to deglaze the pan."),
-            Step(lesson_id=l.id, order_index=5, step_type="cook_timer",
-                 prompt_text="Add turmeric, coriander powder and chilli powder. Stir to bloom the spices in the onion base.",
-                 timer_seconds=30,
-                 explanation="Blooming ground spices in the onion fat unlocks their full flavour.",
-                 chef_tip="Add a splash of water if the spices start to catch — you want a thick paste, not burnt powder."),
-            Step(lesson_id=l.id, order_index=6, step_type="cook_instruction",
-                 prompt_text="Taste and adjust salt. Your masala base is ready! This golden, fragrant base is the foundation for dals, curries and sabzis. Finish with garam masala for 30 seconds before serving your final dish.",
-                 explanation="This base is the secret behind restaurant-style Indian cooking.",
-                 chef_tip="Make a double batch and freeze in ice-cube trays — future-you will thank you."),
-        ])
-
-        # --- India Lesson 4: Dal Tadka Basics (cooking) ---
-        l = Lesson(unit_id=india_u2.id, order_index=4, title="Dal Tadka Basics", xp_reward=50, lesson_type="cooking")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="cook_instruction",
-                 prompt_text="Rinse 1 cup toor dal (or masoor dal). Add to a pot with 3 cups water, ½ tsp turmeric and ½ tsp salt. Bring to a boil, skim any foam, then simmer covered for 20–25 minutes until soft and mushy. Add water as needed to reach a soupy consistency.",
-                 explanation="Soft, mushy dal is the perfect canvas for tadka.",
-                 chef_tip="Masoor dal (red lentils) cooks in 10 minutes and needs no soaking — perfect for weeknights."),
-            Step(lesson_id=l.id, order_index=2, step_type="cook_timer",
-                 prompt_text="While dal simmers, make the tadka: heat 2 tbsp ghee in a small pan. Add 1 tsp mustard seeds and wait for them to pop, then 1 tsp cumin seeds.",
-                 timer_seconds=30,
-                 explanation="The tadka is where the magic happens — spices blooming in ghee.",
-                 chef_tip="Ghee gives the richest flavour, but any neutral oil works."),
-            Step(lesson_id=l.id, order_index=3, step_type="cook_timer",
-                 prompt_text="Add 2 dried red chillies, 2 cloves garlic (sliced) and a pinch of hing. Fry until garlic is golden.",
-                 timer_seconds=30,
-                 explanation="Garlic, chilli and hing add smoky heat and savoury depth.",
-                 chef_tip="Hing is potent — a tiny pinch goes a long way. Don't skip it if you have it."),
-            Step(lesson_id=l.id, order_index=4, step_type="cook_instruction",
-                 prompt_text="Pour the sizzling tadka directly over the hot dal. Immediately cover with a lid for 1 minute to trap the aroma. Stir, taste, and adjust salt and lemon juice.",
-                 explanation="Pouring hot tadka over dal creates an unforgettable aroma.",
-                 chef_tip="A squeeze of lemon at the end brightens the whole pot."),
-            Step(lesson_id=l.id, order_index=5, step_type="cook_instruction",
-                 prompt_text="Garnish with fresh coriander leaves and serve hot with rice or roti. You just made restaurant-style dal tadka!",
-                 explanation="Dal tadka is comfort food at its finest.",
-                 chef_tip="Leftovers taste even better the next day — the flavours meld overnight."),
-        ])
-
-        # --- India Lesson 5: Perfect Jeera Rice (cooking) ---
-        l = Lesson(unit_id=india_u2.id, order_index=5, title="Perfect Jeera Rice", xp_reward=45, lesson_type="cooking")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="cook_instruction",
-                 prompt_text="Rinse 1 cup basmati rice under cold water until the water runs mostly clear. Soak for 15 minutes, then drain. Basmati soaking prevents breakage and gives long, fluffy grains.",
-                 explanation="Soaking is the secret to separate, non-sticky grains.",
-                 chef_tip="Soaking is the secret to separate, non-sticky grains."),
-            Step(lesson_id=l.id, order_index=2, step_type="cook_timer",
-                 prompt_text="Heat 1 tbsp ghee in a pot. Add 1 tsp cumin seeds and 1 bay leaf. Sizzle until fragrant.",
-                 timer_seconds=20,
-                 explanation="Cumin and bay leaf perfume the rice from the start.",
-                 chef_tip="Cumin is the star of jeera rice — don't skimp on it."),
-            Step(lesson_id=l.id, order_index=3, step_type="cook_timer",
-                 prompt_text="Add drained rice and stir gently for 1 minute to coat each grain in ghee.",
-                 timer_seconds=60,
-                 explanation="Coating grains in ghee seals them so they stay separate.",
-                 chef_tip="Coating in ghee seals the grains so they stay separate."),
-            Step(lesson_id=l.id, order_index=4, step_type="cook_timer",
-                 prompt_text="Add 1¾ cups hot water and ½ tsp salt. Bring to a boil, then cover, reduce to low, and simmer. Do not lift the lid.",
-                 timer_seconds=720,
-                 explanation="Steam cooking with the lid on gives fluffy, even rice.",
-                 chef_tip="Lifting the lid releases steam and makes rice mushy — trust the timer."),
-            Step(lesson_id=l.id, order_index=5, step_type="cook_instruction",
-                 prompt_text="Turn off heat and rest covered for 10 minutes. Fluff gently with a fork, remove the bay leaf, and serve. Perfect jeera rice!",
-                 explanation="Resting lets the steam finish cooking the rice evenly.",
-                 chef_tip="Resting lets the steam finish cooking the rice evenly."),
-        ])
-
-        # ---------------- Country 2: Italy ----------------
-        italy = Country(
-            name="Italy",
-            flag_emoji="🇮🇹",
-            description="From pantry staples and slow soffritto to silky pomodoro and the bold simplicity of cacio e pepe — master the soul of Italian cooking.",
-            tagline="Simple ingredients, perfect technique — la dolce vita on a plate.",
-        )
-        db.add(italy)
-        db.flush()
-
-        italy_u1 = Unit(
-            country_id=italy.id,
-            order_index=1,
-            title="The Italian Pantry",
-            description="Stock your pantry like an Italian nonna: great olive oil, fresh herbs, and the right pasta shapes for every sauce.",
-        )
-        db.add(italy_u1)
-        db.flush()
-
-        italy_u2 = Unit(
-            country_id=italy.id,
-            order_index=2,
-            title="Mother Sauces & Classics",
-            description="Master two iconic Italian dishes: a bright, slow-simmered pomodoro and the deceptively simple cacio e pepe.",
-        )
-        db.add(italy_u2)
-        db.flush()
-
-        # --- Italy Lesson 1: Olive Oil, Herbs & Pasta Shapes (quiz) ---
-        l = Lesson(unit_id=italy_u1.id, order_index=1, title="Olive Oil, Herbs & Pasta Shapes", xp_reward=20, lesson_type="quiz")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="mcq",
-                 prompt_text="What does 'extra virgin' mean for olive oil?",
-                 options_json=_j(["It's the most processed", "It's extracted from olives by mechanical means only, with no heat or chemicals", "It means the oil is from extra-large olives", "It means it's blended with other oils"]),
-                 correct_answer="It's extracted from olives by mechanical means only, with no heat or chemicals",
-                 explanation="Extra virgin is the highest grade — cold-pressed, unrefined, with the most flavour and antioxidants. Use it for finishing, not high-heat frying.",
-                 chef_tip="Taste good olive oil on its own — it should be fruity, peppery and grassy."),
-            Step(lesson_id=l.id, order_index=2, step_type="mcq",
-                 prompt_text="When should you add fresh basil to a tomato sauce?",
-                 options_json=_j(["At the start of a long simmer", "At the very end, off the heat", "It makes no difference", "Only as garnish, never in the sauce"]),
-                 correct_answer="At the very end, off the heat",
-                 explanation="Basil's delicate flavour and bright green colour fade with long cooking. Tear it in at the end for maximum aroma.",
-                 chef_tip="Tear basil by hand — cutting bruises the leaves and darkens them."),
-            Step(lesson_id=l.id, order_index=3, step_type="match",
-                 prompt_text="Match each pasta shape to its description.",
-                 options_json=_j([
-                     {"left": "Spaghetti", "right": "Long, thin strands"},
-                     {"left": "Penne", "right": "Tube-shaped with angled ends"},
-                     {"left": "Fusilli", "right": "Twisted spirals"},
-                     {"left": "Farfalle", "right": "Bow-tie / butterfly"},
-                 ]),
-                 correct_answer="",
-                 explanation="Shape matters — tubes trap chunky sauces, strands suit silky sauces.",
-                 chef_tip="Rigatoni's ridges are sauce magnets — perfect for ragù and baked pasta."),
-            Step(lesson_id=l.id, order_index=4, step_type="mcq",
-                 prompt_text="Which pasta shape is best for holding a chunky ragù?",
-                 options_json=_j(["Spaghetti", "Penne or rigatoni", "Angel hair", "Vermicelli"]),
-                 correct_answer="Penne or rigatoni",
-                 explanation="Tubes and ridges trap chunky sauce. Thin strands are best for light, silky sauces like cacio e pepe.",
-                 chef_tip="Rigatoni's ridges are sauce magnets — perfect for ragù and baked pasta."),
-            Step(lesson_id=l.id, order_index=5, step_type="mcq",
-                 prompt_text="How salty should pasta water be?",
-                 options_json=_j(["Unsalted — salt the sauce instead", "Like seawater — about 1 tbsp salt per litre", "Just a pinch", "It doesn't matter"]),
-                 correct_answer="Like seawater — about 1 tbsp salt per litre",
-                 explanation="Pasta absorbs seasoned water as it cooks. Well-salted water seasons the pasta from the inside out.",
-                 chef_tip="Salt the water after it boils — it dissolves faster and seasons evenly."),
-        ])
-
-        # --- Italy Lesson 2: Making Aromatic Soffritto (cooking) ---
-        l = Lesson(unit_id=italy_u1.id, order_index=2, title="Making Aromatic Soffritto", xp_reward=40, lesson_type="cooking")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="cook_instruction",
-                 prompt_text="Finely dice 1 onion, 1 carrot and 1 celery stalk — all roughly the same size. Mince 2 cloves garlic. This trio is the soffritto, the flavour foundation of Italian cooking.",
-                 explanation="Soffritto is the aromatic base for countless Italian dishes.",
-                 chef_tip="The finer the dice, the more evenly it cooks and the sweeter the base."),
-            Step(lesson_id=l.id, order_index=2, step_type="cook_timer",
-                 prompt_text="Heat 2 tbsp olive oil in a heavy pan on medium-low. Add onion, carrot and celery with a pinch of salt. Cook gently until soft and translucent — never browned.",
-                 timer_seconds=540,
-                 explanation="Gentle cooking makes soffritto sweet, not bitter.",
-                 chef_tip="Low and slow is the rule — browning makes soffritto bitter."),
-            Step(lesson_id=l.id, order_index=3, step_type="cook_timer",
-                 prompt_text="Add garlic and cook for 1 minute until fragrant. Do not let garlic brown.",
-                 timer_seconds=60,
-                 explanation="Garlic added last stays fragrant without burning.",
-                 chef_tip="Garlic burns in seconds — add it last, when the vegetables are almost done."),
-            Step(lesson_id=l.id, order_index=4, step_type="cook_instruction",
-                 prompt_text="Your soffritto is ready! Use it as the base for pomodoro, ragù, minestrone or risotto. The sweet, aromatic base makes everything taste like it simmered all day.",
-                 explanation="Soffritto is the secret to deep Italian flavour.",
-                 chef_tip="Soffritto freezes beautifully — make a big batch for future sauces."),
-        ])
-
-        # --- Italy Lesson 3: Authentic Pomodoro Sauce (cooking) ---
-        l = Lesson(unit_id=italy_u2.id, order_index=3, title="Authentic Pomodoro Sauce", xp_reward=50, lesson_type="cooking")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="cook_instruction",
-                 prompt_text="Start with great tomatoes: 800g canned San Marzano tomatoes (crushed by hand) or ripe fresh tomatoes, blanched and peeled. Add 3 tbsp olive oil, 2 sliced garlic cloves, salt, and a pinch of sugar if tomatoes are acidic.",
-                 explanation="Great tomatoes are the soul of pomodoro.",
-                 chef_tip="San Marzano tomatoes are sweeter and less acidic — worth seeking out."),
-            Step(lesson_id=l.id, order_index=2, step_type="cook_timer",
-                 prompt_text="Heat olive oil on medium-low. Add garlic and cook for 1 minute until fragrant but not browned.",
-                 timer_seconds=60,
-                 explanation="Gentle garlic infuses the oil without bitterness.",
-                 chef_tip="If garlic browns, the sauce will taste bitter — keep heat gentle."),
-            Step(lesson_id=l.id, order_index=3, step_type="cook_timer",
-                 prompt_text="Add tomatoes and a pinch of salt. Simmer on low for 25–30 minutes, stirring occasionally, until the oil separates and the sauce thickens.",
-                 timer_seconds=1500,
-                 explanation="Slow simmering concentrates flavour and sweetens the tomatoes.",
-                 chef_tip="Slow simmering concentrates flavour — don't rush it on high heat."),
-            Step(lesson_id=l.id, order_index=4, step_type="cook_instruction",
-                 prompt_text="Tear in fresh basil, drizzle with your best olive oil, and taste for salt. Serve over pasta with grated Parmesan. Buon appetito!",
-                 explanation="Fresh basil and good oil at the end make pomodoro shine.",
-                 chef_tip="A splash of pasta water loosens the sauce and helps it cling to pasta."),
-        ])
-
-        # --- Italy Lesson 4: Cacio e Pepe Technique (quiz + cooking) ---
-        l = Lesson(unit_id=italy_u2.id, order_index=4, title="Cacio e Pepe Technique", xp_reward=55, lesson_type="cooking")
-        db.add(l); db.flush()
-        db.add_all([
-            Step(lesson_id=l.id, order_index=1, step_type="mcq",
-                 prompt_text="What are the only three ingredients in authentic cacio e pepe?",
-                 options_json=_j(["Tomato, mozzarella, basil", "Pasta, Pecorino Romano cheese, black pepper", "Cream, butter, parmesan", "Onion, pancetta, egg"]),
-                 correct_answer="Pasta, Pecorino Romano cheese, black pepper",
-                 explanation="Cacio means cheese, pepe means pepper. No cream, no butter — the magic is in the emulsion of cheese, pepper and starchy pasta water.",
-                 chef_tip="Pecorino Romano is sharper and saltier than Parmesan — use it for authenticity."),
-            Step(lesson_id=l.id, order_index=2, step_type="mcq",
-                 prompt_text="Why must you never add cheese directly to a boiling-hot pan?",
-                 options_json=_j(["It makes the sauce too thick", "It clumps and turns stringy instead of melting into a silky sauce", "It loses all flavour", "It makes the pasta soggy"]),
-                 correct_answer="It clumps and turns stringy instead of melting into a silky sauce",
-                 explanation="High heat makes Pecorino seize and clump. The cheese must melt gently in warm pasta water to form a glossy emulsion.",
-                 chef_tip="Off the heat, always — let the pasta cool for 30 seconds before adding cheese."),
-            Step(lesson_id=l.id, order_index=3, step_type="cook_instruction",
-                 prompt_text="Cook 200g tonnarelli or spaghetti in well-salted water until very al dente. Reserve 1 cup of the starchy pasta water before draining — this is liquid gold.",
-                 explanation="Starchy pasta water is the key to a silky emulsion.",
-                 chef_tip="Starchy water is the key to a silky sauce — never skip reserving it."),
-            Step(lesson_id=l.id, order_index=4, step_type="cook_timer",
-                 prompt_text="Toast 1 tsp coarsely cracked black pepper in a dry pan for 30 seconds until fragrant. Add a ladle of pasta water and let it simmer.",
-                 timer_seconds=30,
-                 explanation="Toasted pepper blooms in the pasta water.",
-                 chef_tip="Toasted pepper is more aromatic — crack it fresh, don't use pre-ground."),
-            Step(lesson_id=l.id, order_index=5, step_type="cook_timer",
-                 prompt_text="Off the heat, add drained pasta to the pepper pan. Toss vigorously, adding pasta water gradually. Sprinkle in 80g finely grated Pecorino while tossing constantly until glossy and creamy.",
-                 timer_seconds=60,
-                 explanation="Constant tossing creates the glossy, creamy emulsion.",
-                 chef_tip="Toss, toss, toss — constant motion creates the emulsion."),
-            Step(lesson_id=l.id, order_index=6, step_type="cook_instruction",
-                 prompt_text="Serve immediately in warm bowls with extra Pecorino and black pepper. Cacio e pepe waits for no one — eat it right away!",
-                 explanation="Cacio e pepe is best eaten the second it's made.",
-                 chef_tip="Warm your bowls in the oven for 2 minutes so the sauce stays silky."),
-        ])
+        added = []
+        for spec in CONTENT:
+            exists = (
+                db.query(Country).filter(Country.name == spec["name"]).first()
+            )
+            if exists:
+                continue
+            _build_country(db, spec)
+            added.append(f'{spec["flag"]} {spec["name"]}')
 
         db.commit()
-        print("Seed complete: 2 countries, 4 units, 9 lessons with steps.")
+        if added:
+            print(f"Seeded {len(added)} new countries: {', '.join(added)}")
+        else:
+            print("Database already seeded — nothing new.")
     except Exception:
         db.rollback()
         raise

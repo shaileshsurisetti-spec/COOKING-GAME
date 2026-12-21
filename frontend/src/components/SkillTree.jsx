@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Check, Lock } from 'lucide-react'
+import { Check, Lock, Swords } from 'lucide-react'
 
 /* ── Smooth cubic path through measured node centers ── */
 function toPath(pts) {
@@ -110,7 +110,7 @@ function LessonNode({ lesson, gIndex, onLessonClick, registerNode }) {
   )
 }
 
-export default function SkillTree({ curriculum, onLessonClick, onSwitchCountry }) {
+export default function SkillTree({ curriculum, onLessonClick, onSwitchCountry, onCookOff }) {
   const { country, units } = curriculum
   const containerRef = useRef(null)
   const nodeRefs = useRef(new Map())
@@ -224,6 +224,21 @@ export default function SkillTree({ curriculum, onLessonClick, onSwitchCountry }
           </div>
         </div>
       </div>
+
+      {/* ── Cook-Off CTA: race an opponent at your level ── */}
+      <button
+        onClick={onCookOff}
+        className="btn-gold mt-4 w-full justify-between px-5"
+        aria-label="Start a Cook-Off race against a same-level opponent"
+      >
+        <span className="flex items-center gap-2">
+          <Swords size={18} aria-hidden="true" />
+          <span className="font-extrabold">Cook-Off</span>
+        </span>
+        <span className="text-xs font-semibold opacity-80">
+          Race a chef at your level →
+        </span>
+      </button>
 
       {/* ── The winding path ── */}
       <div ref={containerRef} className="relative mt-10 pb-2">

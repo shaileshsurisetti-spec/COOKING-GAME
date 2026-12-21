@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, Flame, Heart, Star, X, RefreshCw } from 'lucide-react'
+import { ChevronLeft, Flame, Heart, Star, Trophy, X, RefreshCw } from 'lucide-react'
 import api from '../api.js'
 
 /* ── Short count-up animation for numbers in pills ── */
@@ -144,6 +144,18 @@ export default function TopBar({ progress, onBackToCountries, showBack, onProgre
               <Star size={15} className="fill-forest text-forest" aria-hidden="true" />
               <span className="tabular-nums" aria-label={`${xp} XP`}>
                 {xpDisplay} XP
+              </span>
+            </span>
+
+            {/* Cook-Off wins — gold, desktop only */}
+            <span
+              className="badge hidden border-[1.5px] border-forest bg-gold text-forest sm:inline-flex"
+              style={{ boxShadow: '0 3px 0 0 var(--forest)' }}
+              title="Cook-Off wins"
+            >
+              <Trophy size={15} className="text-forest" aria-hidden="true" />
+              <span className="tabular-nums" aria-label={`${progress?.duels_won ?? 0} Cook-Off wins`}>
+                {progress?.duels_won ?? 0}
               </span>
             </span>
 

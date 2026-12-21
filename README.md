@@ -9,7 +9,7 @@ hearts ❤️.
 |---|---|
 | **Backend** | Python · FastAPI · SQLAlchemy · Pydantic · Uvicorn · SQLite (`culinary_duo.db`) — port **8000** |
 | **Frontend** | React (Vite) · Tailwind CSS · lucide-react — port **5173** |
-| **Content** | 🇮🇳 India & 🇮🇹 Italy — 4 units, 9 lessons, ~40 interactive steps |
+| **Content** | **8 cuisines** — 🇮🇳 India, 🇮🇹 Italy, 🇲🇽 Mexico, 🇯🇵 Japan, 🇹🇭 Thailand, 🇫🇷 France, 🇨🇳 China, 🇲🇦 Morocco — 27 lessons, 129 interactive steps |
 
 ---
 
@@ -24,6 +24,7 @@ hearts ❤️.
   - Guided cooking cards with large instructions + chef tips
   - Start/Pause/Reset countdown timers with an audio beep when time's up
 - **Gamification** — XP rewards, day streak, 5 hearts (lose one per wrong answer, refill modal when you hit 0)
+- **⚔ Cook-Off duels** — race a same-level opponent through the same recipe: twin live progress bars, race clock, and a Victory/Defeat screen (win +25 XP, loss +10 XP)
 
 ---
 
